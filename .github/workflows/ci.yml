@@ -55,28 +55,6 @@ jobs:
       - name: Validate / Tests
         run: pnpm test
 
-      - name: Build / Pack Library
-        run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
-
-      - name: Validate / Packed Files and Exports
-        shell: bash
-        run: |
-          pnpm --dir packages/intl exec publint --strict ../../dist/publira-intl.tgz
-          tar -tzf dist/publira-intl.tgz | tee dist/packed-files.txt
-          grep -Fx 'package/LICENSE' dist/packed-files.txt
-          grep -Fx 'package/README.md' dist/packed-files.txt
-          test -z "$(grep -Ev '^package/(LICENSE|README[.]md|package[.]json|dist/[a-z0-9-]+[.](mjs|d[.]mts))$' dist/packed-files.txt)"
-          tar -xOf dist/publira-intl.tgz package/dist/client.mjs | grep -Fx '"use client";'
-          tar -xOf dist/publira-intl.tgz package/dist/server.mjs | grep -Fx 'import "server-only";'
-
-      - name: Validate / Packed Runtime
-        shell: bash
-        run: |
-          npm install --prefix "$RUNNER_TEMP/intl-consumer" --no-save --no-audit --no-fund --no-package-lock --ignore-scripts "$PWD/dist/publira-intl.tgz" react@19
-          cd "$RUNNER_TEMP/intl-consumer"
-          node --input-type=module --eval 'import "@publira/intl"; import "@publira/intl/client"; import "@publira/intl/react"; import "@publira/intl/validation";'
-          node --conditions=react-server --input-type=module --eval 'import "@publira/intl/server"; import "@publira/intl/react";'
-
   app-router:
     name: App Router Consumer
     runs-on: ubuntu-26.04

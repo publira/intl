@@ -1,0 +1,25 @@
+"use client";
+
+import { createClientMessages } from "@publira/intl/client";
+import { useState } from "react";
+
+import type { ClientCatalog } from "./client-catalog";
+
+const { ClientMessagesProvider: CartMessagesProvider, useClientMessages } =
+  createClientMessages<ClientCatalog>();
+
+export { CartMessagesProvider };
+
+export const Cart = () => {
+  const t = useClientMessages();
+  const [count, setCount] = useState(0);
+
+  return (
+    <section>
+      <output>{t("fixtureCart.fixtureCounter", { count })}</output>
+      <button onClick={() => setCount(count + 1)} type="button">
+        Add item
+      </button>
+    </section>
+  );
+};

@@ -7,7 +7,8 @@
     "check": "ultracite check .",
     "fix": "ultracite fix .",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "verify:app-router": "bash apps/verification/verify.sh"
   },
   "devDependencies": {
     "lefthook": "2.3.2",

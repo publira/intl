@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["github>publira/.github//renovate.json5"],
+  packageRules: [
+    {
+      description: "Commit dependency updates for the private verification app as chore.",
+      matchFileNames: ["apps/verification/**"],
+      semanticCommitType: "chore",
+    },
+  ],
+}

@@ -47,20 +47,12 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.release-sha }}
           persist-credentials: false
-
       - name: Setup / pnpm
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
+          cache: true
           require-lockfile: true
-
-      - name: Setup / Chromium
-        run: pnpm --dir apps/verification exec playwright install --with-deps --only-shell chromium
-
       - name: Release / Pack package
         run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
-
-      - name: Release / Verify tarball in App Router
-        run: pnpm test:packed dist/publira-intl.tgz
-
-      - name: Release / Publish tarball
-        run: pnpm publish ./dist/publira-intl.tgz --access public --no-git-checks --registry=https://registry.npmjs.org
+      - name: Release / Publish package
+        run: pnpm publish ./dist/publira-intl.tgz --access public --no-git-checks

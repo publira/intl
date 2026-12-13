@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: "./tests",
   use: { baseURL, browserName: "chromium" },
   webServer: {
-    command: `next start --hostname 127.0.0.1 --port ${port}`,
+    command: `pnpm start --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/en/locale-only`,
   },
 });

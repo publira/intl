@@ -63,7 +63,7 @@ pnpm install --frozen-lockfile
 pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
 ```
 
-Install the resulting archive in a consumer with `npm install /path/to/dist/publira-intl.tgz`. CI checks the archive and its public exports with `node packages/intl/scripts/check-package.mjs dist/publira-intl.tgz`.
+Install the resulting archive in a consumer with `npm install /path/to/dist/publira-intl.tgz`. CI inspects the archive, checks its exports with Publint, and imports the runtime from an isolated npm installation.
 
 ## Rich messages in React
 

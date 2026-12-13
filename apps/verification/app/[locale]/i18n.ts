@@ -1,6 +1,7 @@
 import "server-only";
 import { createGetMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
+import { locale as getRootLocale } from "next/root-params";
 
 import type en from "./messages/en.json";
 
@@ -15,15 +16,14 @@ const loaders = {
 >;
 
 type Locale = keyof typeof loaders;
-export type LocaleParams = Promise<{ locale: string }>;
 
 const isLocale = (locale: string): locale is Locale =>
   Object.hasOwn(loaders, locale);
 
 export const locales = Object.keys(loaders).filter(isLocale);
 
-export const resolveLocale = async (params: LocaleParams) => {
-  const { locale } = await params;
+export const resolveLocale = async () => {
+  const locale = await getRootLocale();
   if (!isLocale(locale)) {
     notFound();
   }
@@ -38,5 +38,4 @@ export const loadCatalog = async (locale: Locale) => {
   return { catalog, locale: formattingLocale };
 };
 
-export const getPageMessages = (params: LocaleParams) =>
-  createGetMessages(loadCatalog, () => resolveLocale(params))();
+export const getMessages = createGetMessages(loadCatalog, resolveLocale);

@@ -138,6 +138,7 @@ for (const [slug, expected] of Object.entries(translations)) {
     expect(document?.ok()).toBe(true);
     const html = (await document?.text()) ?? "";
 
+    expect(html).toContain(`<html lang="${expected.locale}">`);
     expect(html).toContain(`<h1>${expected.heading}</h1>`);
     expect(html).toContain(`<title>${expected.title}</title>`);
     expect(html).toContain(expected.clientSource);
@@ -197,3 +198,8 @@ for (const [slug, expected] of Object.entries(translations)) {
     await checkNavigationScripts(noCatalog);
   });
 }
+
+test("unsupported root locales return 404", async ({ request }) => {
+  const response = await request.get("/fr");
+  expect(response.status()).toBe(404);
+});

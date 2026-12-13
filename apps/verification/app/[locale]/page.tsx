@@ -5,15 +5,10 @@ import type { ReactNode } from "react";
 
 import { Cart, CartMessagesProvider } from "./cart";
 import { selectClientMessages } from "./client-catalog";
-import { getPageMessages, loadCatalog, resolveLocale } from "./i18n";
-import type { LocaleParams } from "./i18n";
+import { getMessages, loadCatalog, resolveLocale } from "./i18n";
 
-export const generateMetadata = async ({
-  params,
-}: {
-  params: LocaleParams;
-}): Promise<Metadata> => {
-  const t = await getPageMessages(params);
+export const generateMetadata = async (): Promise<Metadata> => {
+  const t = await getMessages();
   return { title: t("fixtureTitle") };
 };
 
@@ -23,17 +18,26 @@ const guideMarkup = {
   ),
 };
 
-const Page = async ({ params }: { params: LocaleParams }) => {
-  const t = await getPageMessages(params);
-  const { catalog } = await loadCatalog(await resolveLocale(params));
+const FixtureContent = async () => {
+  const t = await getMessages();
+
+  return (
+    <>
+      <h1>{t("fixtureHeading", { guest: "Ada" })}</h1>
+      <p>{formatRichMessage(t, "fixtureGuide", guideMarkup)}</p>
+    </>
+  );
+};
+
+const Page = async () => {
+  const { catalog, locale } = await loadCatalog(await resolveLocale());
 
   return (
     <main>
-      <h1>{t("fixtureHeading", { guest: "Ada" })}</h1>
-      <p>{formatRichMessage(t, "fixtureGuide", guideMarkup)}</p>
+      <FixtureContent />
 
       <CartMessagesProvider
-        {...getClientMessagesProps(t.locale, selectClientMessages(catalog))}
+        {...getClientMessagesProps(locale, selectClientMessages(catalog))}
       >
         <Cart />
       </CartMessagesProvider>

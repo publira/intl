@@ -1,13 +1,12 @@
 import Link from "next/link";
 
-import { getPageMessages, locales, resolveLocale } from "../i18n";
-import type { LocaleParams } from "../i18n";
+import { getMessages, locales, resolveLocale } from "../i18n";
 import { LocaleDisplay, LocaleProvider } from "./locale-display";
 
-const LocaleOnlyPage = async ({ params }: { params: LocaleParams }) => {
+const LocaleOnlyPage = async () => {
   const [routeLocale, { locale }] = await Promise.all([
-    resolveLocale(params),
-    getPageMessages(params),
+    resolveLocale(),
+    getMessages(),
   ]);
 
   return (

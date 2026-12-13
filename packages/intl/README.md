@@ -95,6 +95,8 @@ Unknown tags preserve their contents, and standalone markers such as `{#break/}`
 
 Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
 
+With Next.js 16.3 or later, place the root layout at `app/[locale]/layout.tsx` to use the generated `locale()` getter from `next/root-params`. Next.js generates the getter types during `next dev`, `next build`, or `next typegen`. The resolver can read the route locale directly in shared server code, so callers can use `getMessages()` without passing `params` through components. [Next.js `next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params)
+
 In this example, `messages/us.ts` exports `locale = "en-US"` and `catalog = { home: { title: "Welcome", greeting: "Hello, {$name}!" } }`. The German module exports the same keys with German translations and `locale = "de-DE"`.
 
 ```ts
@@ -102,6 +104,7 @@ In this example, `messages/us.ts` exports `locale = "en-US"` and `catalog = { ho
 import "server-only";
 import { createGetMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
+import { locale as getRootLocale } from "next/root-params";
 
 const loaders = {
   de: () => import("./messages/de"),
@@ -109,25 +112,49 @@ const loaders = {
 };
 
 type Locale = keyof typeof loaders;
-export type LocaleParams = Promise<{ locale: string }>;
 
 const isLocale = (locale: string): locale is Locale =>
   Object.hasOwn(loaders, locale);
 
 export const locales = Object.keys(loaders).filter(isLocale);
 
-export const getPageMessages = (params: LocaleParams) =>
-  createGetMessages(
-    (locale) => loaders[locale](),
-    async () => {
-      const { locale } = await params;
-      if (!isLocale(locale)) {
-        notFound();
-      }
-
-      return locale;
+export const getMessages = createGetMessages(
+  (locale) => loaders[locale](),
+  async () => {
+    const locale = await getRootLocale();
+    if (!isLocale(locale)) {
+      notFound();
     }
+
+    return locale;
+  }
+);
+```
+
+```tsx
+// app/[locale]/layout.tsx
+import type { ReactNode } from "react";
+
+import { getMessages, locales } from "./i18n";
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const { locale } = await getMessages();
+  return (
+    <html lang={locale}>
+      <body>{children}</body>
+    </html>
   );
+}
 ```
 
 ```tsx
@@ -135,26 +162,16 @@ export const getPageMessages = (params: LocaleParams) =>
 import { createMessage } from "@publira/intl/server";
 import type { Metadata } from "next";
 
-import { getPageMessages, locales } from "./i18n";
-import type { LocaleParams } from "./i18n";
+import { getMessages } from "./i18n";
 
-export function generateStaticParams() {
-  return locales.map((locale) => ({ locale }));
-}
+const Message = createMessage(getMessages);
 
-export async function generateMetadata({
-  params,
-}: {
-  params: LocaleParams;
-}): Promise<Metadata> {
-  const t = await getPageMessages(params)();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMessages();
   return { title: t("home.title") };
 }
 
-export default async function Home({ params }: { params: LocaleParams }) {
-  const getMessages = getPageMessages(params);
-  const Message = createMessage(getMessages);
-
+export default function Home() {
   return (
     <h1>
       <Message message="home.greeting" values={{ name: "Ada" }} />
@@ -165,7 +182,9 @@ export default async function Home({ params }: { params: LocaleParams }) {
 
 For a string in a Server Component, use `const t = await getMessages()` and render `t("home.greeting", { name: "Ada" })`. Reuse that accessor for more strings or read raw MF2 with `t.getSource(key)` and its formatting tag with `t.locale`. Each call to `getMessages` invokes the selected loader. When the app has already resolved a locale, `getMessages("de")` and `<Message locale="de" message="home.title" />` bypass the resolver.
 
-The example reads `params` supplied by the App Router and generates both locale paths at build time. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js generateStaticParams](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
+The example generates both locale paths at build time and returns 404 for unlisted locales. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js `generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
+
+On earlier Next.js 16 releases or when the locale segment is below the root layout, pass a custom resolver to `createGetMessages`. For example, it can read and validate `locale` from the `params` prop supplied to your page or layout.
 
 ### Client Components
 

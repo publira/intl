@@ -8,6 +8,21 @@ interface LoadedCatalog {
   readonly locale: string;
 }
 
+/** Prepare client provider props from an explicit catalog selection. */
+export const getClientMessagesProps = <
+  TLocale extends string,
+  TCatalog extends MessageTree = never,
+>(
+  locale: TLocale,
+  messages:
+    | TCatalog
+    | ((locale: TLocale) => TCatalog | Promise<TCatalog>)
+    | null = null
+) => ({
+  locale,
+  messages: typeof messages === "function" ? messages(locale) : messages,
+});
+
 /** Create an accessor that loads the selected catalog for each call. */
 export const createGetMessages = <
   TLocale extends string,

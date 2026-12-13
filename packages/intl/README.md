@@ -112,3 +112,54 @@ export default async function Home({ params }: { params: LocaleParams }) {
 For a string in a Server Component, use `const t = await getMessages()` and render `t("home.greeting", { name: "Ada" })`. Reuse that accessor for more strings or read raw MF2 with `t.getSource(key)` and its formatting tag with `t.locale`. Each call to `getMessages` invokes the selected loader. When the app has already resolved a locale, `getMessages("de")` and `<Message locale="de" message="home.title" />` bypass the resolver.
 
 The example reads `params` supplied by the App Router and generates both locale paths at build time. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js generateStaticParams](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
+
+### Client Components
+
+With React 19, call `createClientMessages` once at module scope in an app-owned `"use client"` module. Give it the type of the catalog subset that Client Components may use. A locale-only app can call `createClientMessages()` and use just `ClientMessagesProvider` and `useClientLocale`.
+
+```tsx
+// app/[locale]/client-messages.tsx
+"use client";
+
+import { createClientMessages } from "@publira/intl/client";
+
+import type { ClientCatalog } from "./client-catalog";
+
+export const { ClientMessagesProvider, useClientLocale, useClientMessages } =
+  createClientMessages<ClientCatalog>();
+```
+
+Define the projection in a server module. Select each key or namespace you want to send to the browser. A TypeScript type annotation by itself leaves the runtime object intact.
+
+```ts
+// app/[locale]/client-catalog.ts
+import "server-only";
+import type { catalog } from "./messages/us";
+
+export function selectClientMessages({ home }: typeof catalog) {
+  return { home: { greeting: home.greeting } };
+}
+
+export type ClientCatalog = ReturnType<typeof selectClientMessages>;
+```
+
+Given a resolved formatting tag and selected catalog, pass them as provider props. For a locale-only page, call `getClientMessagesProps(locale)` or pass just the provider's `locale` prop. You can also pass a server-owned loader to `getClientMessagesProps`. It receives the selected locale, and its result becomes the `messages` prop.
+
+```tsx
+// In a Server Component with the active locale's catalog already loaded
+import { getClientMessagesProps } from "@publira/intl/server";
+
+import { selectClientMessages } from "./client-catalog";
+import { ClientMessagesProvider } from "./client-messages";
+
+// Render this with the resolved formatting locale and the active catalog.
+<ClientMessagesProvider
+  {...getClientMessagesProps(locale, selectClientMessages(catalog))}
+>
+  {children}
+</ClientMessagesProvider>;
+```
+
+An async loader such as `async (locale) => selectClientMessages(await loadCatalog(locale))` starts on the server. The provider can render immediately, and `useClientLocale()` can read the locale while the loader runs. Wrap translation consumers in `<Suspense>` to show a fallback while the message promise is pending. A rejected loader promise propagates to React's error handling.
+
+`useClientMessages()` returns the bound accessor. Call `t("home.greeting", { name })` during render with current client state, and use `t.getSource("home.greeting")` or `t.locale` to read the MF2 source and formatting tag. The accessor keys come from `ClientCatalog`. Both hooks require the matching provider and throw `Client locale requires a ClientMessagesProvider.` outside it. A translation consumer inside a locale-only provider throws `Client messages require a catalog in ClientMessagesProvider.`

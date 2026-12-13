@@ -5,4 +5,9 @@ export default defineConfig({
   dts: true,
   entry: ["src/index.ts", "src/server.ts", "src/client.tsx"],
   format: ["esm"],
+  outputOptions: {
+    // Mark the published client entry after bundling and any minification.
+    postBanner: (chunk) =>
+      chunk.isEntry && chunk.name === "client" ? '"use client";' : "",
+  },
 });

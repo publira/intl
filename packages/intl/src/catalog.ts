@@ -73,8 +73,14 @@ const lookupMessage = (
 const readMessage = (catalog: MessageTree, key: string): string | undefined =>
   key === "" ? undefined : lookupMessage(catalog, key);
 
-const isProduction = (): boolean =>
-  typeof process !== "undefined" && process.env.NODE_ENV === "production";
+const isProduction = (): boolean => {
+  // Browser bundlers can substitute the environment value without a process global.
+  try {
+    return process.env.NODE_ENV === "production";
+  } catch {
+    return false;
+  }
+};
 
 /** Format a source string in an explicit BCP 47 locale. */
 export const formatMessage = (

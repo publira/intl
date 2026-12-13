@@ -35,4 +35,4 @@ Run `validateCatalogs` at build time on the app's catalogs. It checks every stri
 
 Catalog messages can use declarations, selection, and markup. The catalog policy allows `:integer`, `:number`, `:offset`, and `:string`. Write `{$name}` for a variable. The legacy bare placeholder `{name}` is rejected because MF2 interprets it as literal text. A translation can use `.input {$name}` to declare a variable it receives without rendering it.
 
-The [Apache 2.0 license](LICENSE) and [upstream attribution](NOTICE) accompany the package.
+pnpm includes the workspace's `LICENSE` in the package. The [upstream attribution](NOTICE) also accompanies the package.

@@ -1,7 +1,7 @@
 import "server-only";
-import type { catalog } from "./messages/en";
+import type { Catalog } from "./i18n";
 
-export const selectClientMessages = ({ fixtureCart }: typeof catalog) => ({
+export const selectClientMessages = ({ fixtureCart }: Catalog) => ({
   fixtureCart: { fixtureCounter: fixtureCart.fixtureCounter },
 });
 

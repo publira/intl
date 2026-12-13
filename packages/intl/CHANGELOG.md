@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (2026-12-13)
+
+
+### Features
+
+* **intl:** add App Router server translations ([#23](https://github.com/publira/intl/issues/23)) ([40215df](https://github.com/publira/intl/commit/40215df181ff948f9b3d37e7afa3f6ccc697b184))
+* **intl:** add client translations for selected catalogs ([#24](https://github.com/publira/intl/issues/24)) ([f785c64](https://github.com/publira/intl/commit/f785c640eb0ccb874d26cb47dcf07d8f9ce30b35))
+* **intl:** build and verify the standalone npm tarball ([#26](https://github.com/publira/intl/issues/26)) ([528223c](https://github.com/publira/intl/commit/528223c2cf60b7dce3f4e2e351ac7ffa075e0ee1))
+* **intl:** port the MF2 catalog core ([#15](https://github.com/publira/intl/issues/15)) ([1865082](https://github.com/publira/intl/commit/1865082f3eda2d14ab5f03f7ad5ff54bed3f2a44))
+* **intl:** render MF2 rich messages in React ([#25](https://github.com/publira/intl/issues/25)) ([5da1fb6](https://github.com/publira/intl/commit/5da1fb605b2df8c07d458e07ed19d11eea1bfd09))

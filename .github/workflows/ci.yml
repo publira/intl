@@ -55,5 +55,8 @@ jobs:
       - name: Validate / Tests
         run: pnpm test
 
-      - name: Build / Library
-        run: pnpm build
+      - name: Build / Pack Library
+        run: pnpm pack:library
+
+      - name: Validate / Packed Library
+        run: pnpm check:package

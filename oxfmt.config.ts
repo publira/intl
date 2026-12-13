@@ -8,5 +8,6 @@ export default defineConfig({
     ".agents/skills/**",
     ".devcontainer/devcontainer-lock.json",
     "skills-lock.json",
+    "**/CHANGELOG.md",
   ],
 });

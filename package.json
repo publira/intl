@@ -8,6 +8,7 @@
     "fix": "ultracite fix .",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
+    "test:packed": "node scripts/verify-packed-app-router.mjs",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {

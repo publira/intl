@@ -28,33 +28,39 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-    # outputs:
-    #   release-created: ${{ steps.release.outputs['packages/intl--release_created'] }}
-    #   release-sha: ${{ steps.release.outputs['packages/intl--sha'] }}
+    outputs:
+      release-created: ${{ steps.release.outputs['packages/intl--release_created'] }}
+      release-sha: ${{ steps.release.outputs['packages/intl--sha'] }}
 
-  # After #8, set up npm Trusted Publishing and add the packed-consumer
-  # verification step for the tarball before enabling this job.
-  # publish:
-  #   name: Publish @publira/intl
-  #   needs: release
-  #   if: needs.release.outputs.release-created == 'true'
-  #   runs-on: ubuntu-26.04
-  #   timeout-minutes: 15
-  #   permissions:
-  #     contents: read
-  #     id-token: write
-  #   steps:
-  #     - name: Setup / Checkout
-  #       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  #       with:
-  #         ref: ${{ needs.release.outputs.release-sha }}
-  #         persist-credentials: false
-  #     - name: Setup / pnpm
-  #       uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-  #       with:
-  #         cache: true
-  #         require-lockfile: true
-  #     - name: Release / Pack package
-  #       run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
-  #     - name: Release / Publish package
-  #       run: pnpm publish ./dist/publira-intl.tgz --access public --no-git-checks
+  publish:
+    name: Publish @publira/intl
+    needs: release
+    if: needs.release.outputs.release-created == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup / Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release-sha }}
+          persist-credentials: false
+
+      - name: Setup / pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          require-lockfile: true
+
+      - name: Setup / Chromium
+        run: pnpm --dir apps/verification exec playwright install --with-deps --only-shell chromium
+
+      - name: Release / Pack package
+        run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
+
+      - name: Release / Verify tarball in App Router
+        run: pnpm test:packed dist/publira-intl.tgz
+
+      - name: Release / Publish tarball
+        run: pnpm publish ./dist/publira-intl.tgz --access public --no-git-checks --registry=https://registry.npmjs.org

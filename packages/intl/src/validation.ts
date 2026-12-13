@@ -1,6 +1,136 @@
 // Catalog checks adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
 
-import { parseCatalogMessage, variablesIn } from "./mf2.js";
+import {
+  isLiteral,
+  isVariableRef,
+  parseMessage,
+  validate,
+  visit,
+} from "messageformat";
+import type { Model } from "messageformat";
+
+// Keep the upstream catalog policy aligned with the default MF2 functions.
+const CATALOG_FUNCTIONS = new Set(["integer", "number", "offset", "string"]);
+
+const CATALOG_FUNCTION_LIST = [...CATALOG_FUNCTIONS]
+  .map((name) => `:${name}`)
+  .join(", ");
+
+const parseCheckedMessage = (source: string): Model.Message => {
+  const message = parseMessage(source);
+  validate(message);
+  return message;
+};
+
+const parseCatalogMessage = (source: string): Model.Message | string => {
+  try {
+    const message = parseCheckedMessage(source);
+    return catalogPolicyError(message) ?? message;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
+const catalogPolicyError = (message: Model.Message): string | undefined => {
+  let problem: string | undefined;
+  visit(message, {
+    expression: (expression, context) => {
+      if (
+        problem === undefined &&
+        context === "placeholder" &&
+        expression.functionRef === undefined &&
+        isLiteral(expression.arg)
+      ) {
+        problem = `'{${expression.arg.value}}' formats to the literal text '${expression.arg.value}'; write '{$${expression.arg.value}}' for a variable or '\\{' / '\\}' for a brace`;
+      }
+    },
+    functionRef: (functionRef) => {
+      if (problem === undefined && !CATALOG_FUNCTIONS.has(functionRef.name)) {
+        problem = `':${functionRef.name}' is not one of the catalog's functions (${CATALOG_FUNCTION_LIST})`;
+      }
+    },
+  });
+
+  return problem;
+};
+
+/** Explain an MF2 syntax, data model, or catalog policy error. */
+export const catalogMessageError = (source: string): string | undefined => {
+  const result = parseCatalogMessage(source);
+  return typeof result === "string" ? result : undefined;
+};
+
+/**
+ * The Stable functions of LDML 48 whose operand is a number. A variable one of
+ * them takes is a number in the values a reader hands the message, so a
+ * selector compares it by value and a placeholder formats it in the locale.
+ */
+const NUMERIC_FUNCTIONS = new Set([
+  "currency",
+  "integer",
+  "number",
+  "offset",
+  "percent",
+]);
+
+/** A variable a message reads from the values it is formatted with. */
+export interface MessageVariable {
+  readonly name: string;
+  /** Whether a numeric function takes the variable as its operand. */
+  readonly numeric: boolean;
+}
+
+/** List the variables a valid MF2 source reads from its values, in name order. */
+export const messageVariables = (source: string): MessageVariable[] =>
+  variablesIn(parseCheckedMessage(source));
+
+const variablesIn = (message: Model.Message): MessageVariable[] => {
+  const referenced = new Set<string>();
+  const numeric = new Set<string>();
+  visit(message, {
+    functionRef: (functionRef, _context, argument) => {
+      if (
+        argument !== undefined &&
+        isVariableRef(argument) &&
+        NUMERIC_FUNCTIONS.has(functionRef.name)
+      ) {
+        numeric.add(argument.name);
+      }
+    },
+    value: (value) => {
+      if (isVariableRef(value)) {
+        referenced.add(value.name);
+      }
+    },
+  });
+
+  // A declaration can only read the ones above it, so walking them bottom up
+  // carries a number through any chain of locals in one pass.
+  const locals = new Set<string>();
+
+  for (const declaration of message.declarations.toReversed()) {
+    if (declaration.type !== "local") {
+      continue;
+    }
+
+    locals.add(declaration.name);
+    const { arg, functionRef } = declaration.value;
+
+    if (
+      numeric.has(declaration.name) &&
+      functionRef === undefined &&
+      arg !== undefined &&
+      isVariableRef(arg)
+    ) {
+      numeric.add(arg.name);
+    }
+  }
+
+  return [...referenced]
+    .filter((name) => !locals.has(name))
+    .toSorted()
+    .map((name) => ({ name, numeric: numeric.has(name) }));
+};
 
 export interface CatalogDiagnostic {
   readonly locale: string;
@@ -47,12 +177,15 @@ const inspectCatalog = (
   const leaves = new Map<string, CatalogLeaf>();
   const ancestors = new Set<object>();
 
-  const visit = (node: Record<string, unknown>, path: readonly string[]) => {
+  const collectLeaves = (
+    node: Record<string, unknown>,
+    path: readonly string[]
+  ) => {
     ancestors.add(node);
     for (const [name, child] of Object.entries(node)) {
       const childPath = [...path, name];
       if (isCatalogObject(child) && !ancestors.has(child)) {
-        visit(child, childPath);
+        collectLeaves(child, childPath);
         continue;
       }
 
@@ -77,7 +210,7 @@ const inspectCatalog = (
     ancestors.delete(node);
   };
 
-  visit(catalog, []);
+  collectLeaves(catalog, []);
   return leaves;
 };
 

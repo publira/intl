@@ -1,11 +1,15 @@
-export { bindMessages, formatMessage, getMessage } from "./catalog.js";
+export { bindMessages, getMessage } from "./catalog.js";
 export type {
   ExactCatalog,
   MessageAccessor,
   MessageKey,
   MessageTree,
 } from "./catalog.js";
-export { catalogMessageError, messageVariables } from "./mf2.js";
-export type { MessageValues, MessageVariable } from "./mf2.js";
-export { validateCatalogs } from "./validation.js";
-export type { CatalogDiagnostic } from "./validation.js";
+export { formatMessage } from "./format.js";
+export type { MessageValues } from "./format.js";
+export {
+  catalogMessageError,
+  messageVariables,
+  validateCatalogs,
+} from "./validation.js";
+export type { CatalogDiagnostic, MessageVariable } from "./validation.js";

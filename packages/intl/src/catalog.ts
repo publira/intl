@@ -1,7 +1,7 @@
 // Adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
 
-import { formatMessageSource } from "./mf2.js";
-import type { MessageValues } from "./mf2.js";
+import { formatMessage, isProduction } from "./format.js";
+import type { MessageValues } from "./format.js";
 
 /** A nested catalog whose leaves are MF2 source strings. */
 export interface MessageTree {
@@ -72,32 +72,6 @@ const lookupMessage = (
 
 const readMessage = (catalog: MessageTree, key: string): string | undefined =>
   key === "" ? undefined : lookupMessage(catalog, key);
-
-const isProduction = (): boolean => {
-  // Browser bundlers can substitute the environment value without a process global.
-  try {
-    return process.env.NODE_ENV === "production";
-  } catch {
-    return false;
-  }
-};
-
-/** Format a source string in an explicit BCP 47 locale. */
-export const formatMessage = (
-  source: string,
-  locale: string,
-  values?: MessageValues
-): string => {
-  try {
-    return formatMessageSource(source, locale, values);
-  } catch (error) {
-    if (isProduction()) {
-      return source;
-    }
-
-    throw error;
-  }
-};
 
 /** Look up and format a message. An unknown key is returned in production and throws otherwise. */
 export const getMessage = (

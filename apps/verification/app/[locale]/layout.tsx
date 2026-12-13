@@ -1,4 +1,4 @@
-import { getMessages, locales } from "./i18n";
+import { getMessages, locales } from "../../lib/i18n";
 
 export const dynamicParams = false;
 

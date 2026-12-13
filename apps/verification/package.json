@@ -1,9 +1,10 @@
 {
-  "name": "intl-app-router-verification",
+  "name": "@publira/intl-app-router-verification",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "next build",
+    "start": "next start",
     "test:e2e": "playwright test"
   },
   "dependencies": {

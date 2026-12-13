@@ -5,7 +5,7 @@ Run these commands from the repository root:
 ```sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/verification exec playwright install --only-shell chromium
-pnpm exec turbo run test:e2e --filter=intl-app-router-verification
+pnpm test:e2e
 ```
 
 On a fresh Linux runner, add `--with-deps` to the Playwright install command to install Chromium's system dependencies.

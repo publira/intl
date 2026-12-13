@@ -97,4 +97,4 @@ jobs:
         run: pnpm --dir apps/verification exec playwright install --with-deps --only-shell chromium
 
       - name: Verify / App Router Consumer
-        run: pnpm verify:app-router
+        run: pnpm exec turbo run test:e2e --filter=intl-app-router-verification

@@ -7,8 +7,7 @@ export default defineConfig({
   testDir: "./tests",
   use: { baseURL, browserName: "chromium" },
   webServer: {
-    command: `pnpm --filter @publira/intl build && pnpm exec next build && pnpm exec next start --hostname 127.0.0.1 --port ${port}`,
-    timeout: 120_000,
+    command: `pnpm exec next start --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/en/locale-only`,
   },
 });

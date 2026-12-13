@@ -7,8 +7,7 @@
     "check": "ultracite check .",
     "fix": "ultracite fix .",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck",
-    "verify:app-router": "pnpm --dir apps/verification exec playwright test"
+    "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "lefthook": "2.3.2",

@@ -2,6 +2,10 @@
   "name": "intl-app-router-verification",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "next build",
+    "test:e2e": "playwright test"
+  },
   "dependencies": {
     "@publira/intl": "workspace:*",
     "next": "16.5.1",

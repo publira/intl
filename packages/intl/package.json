@@ -1,6 +1,6 @@
 {
   "name": "@publira/intl",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed Unicode MessageFormat 2 catalogs for JavaScript, React, and Next.js App Router",
   "homepage": "https://github.com/publira/intl/tree/main/packages/intl#readme",
   "bugs": {

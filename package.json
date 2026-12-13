@@ -1,4 +1,23 @@
 {
   "name": "@publira/intl",
-  "private": true
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "ultracite check .",
+    "fix": "ultracite fix ."
+  },
+  "devDependencies": {
+    "lefthook": "2.3.2",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "ultracite": "8.3.2"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.28.0"
 }

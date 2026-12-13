@@ -9,7 +9,13 @@
 
 Open the Dev Container for Node.js and pnpm. Run `pnpm install` from the repository root to set up dependencies. The Dev Container runs it automatically after creation.
 
-Run `pnpm install --frozen-lockfile` from the root to verify the dependency setup. The bootstrap currently has no lint, typecheck, test, or build scripts.
+Run these commands from the repository root:
+
+- `pnpm install --frozen-lockfile` verifies the dependency setup.
+- `pnpm check` checks lint and formatting without writing changes. Pull request CI runs the same command.
+- `pnpm fix` formats files and applies available lint fixes.
+
+The install sets up Lefthook to format and restage eligible files before each commit. Run `pnpm exec lefthook install` to reinstall the hook.
 
 ## Pull requests
 

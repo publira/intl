@@ -3,8 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "pnpm -r build",
     "check": "ultracite check .",
-    "fix": "ultracite fix ."
+    "fix": "ultracite fix .",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
     "lefthook": "2.3.2",

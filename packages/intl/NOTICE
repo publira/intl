@@ -1,0 +1,9 @@
+@publira/intl includes code adapted from Publira, licensed under the Apache
+License, Version 2.0. See LICENSE for the license text.
+
+Upstream sources (publira/publira at 67c20a1d39d400059ca91d0fd841474ee408b934):
+https://github.com/publira/publira/blob/67c20a1d39d400059ca91d0fd841474ee408b934/packages/i18n/src/mf2.ts
+https://github.com/publira/publira/blob/67c20a1d39d400059ca91d0fd841474ee408b934/packages/i18n/src/mf2.test.ts
+https://github.com/publira/publira/blob/67c20a1d39d400059ca91d0fd841474ee408b934/packages/i18n/src/i18n.ts
+https://github.com/publira/publira/blob/67c20a1d39d400059ca91d0fd841474ee408b934/scripts/catalog-leaves.ts
+https://github.com/publira/publira/blob/67c20a1d39d400059ca91d0fd841474ee408b934/scripts/generate-locale-registry.ts

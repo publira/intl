@@ -1,15 +1,19 @@
 {
-  "name": "@publira/intl",
+  "name": "@publira/intl-monorepo",
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "turbo run build",
     "check": "ultracite check .",
-    "fix": "ultracite fix ."
+    "fix": "ultracite fix .",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "lefthook": "2.3.2",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "turbo": "2.11.14",
     "ultracite": "8.3.2"
   },
   "devEngines": {

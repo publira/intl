@@ -29,6 +29,30 @@ describe("catalog messages", () => {
     expect(t.getSource("nav.home")).toBe("Homepage");
   });
 
+  it("resolves dotted leaves in nested namespaces", () => {
+    const t = bindMessages(
+      {
+        nav: {
+          home: { title: "Nested title" },
+          "home.title": "Welcome, {$name}",
+        },
+      },
+      "en-GB"
+    );
+
+    expect(t("nav.home.title", { name: "Ada" })).toBe("Welcome, Ada");
+    expect(t.getSource("nav.home.title")).toBe("Welcome, {$name}");
+  });
+
+  it("falls back to a dotted namespace when the shorter path has no leaf", () => {
+    const t = bindMessages(
+      { nav: { home: {} }, "nav.home": { title: "Welcome" } },
+      "en-GB"
+    );
+
+    expect(t("nav.home.title")).toBe("Welcome");
+  });
+
   it("ignores inherited keys at both lookup levels", () => {
     const tree: MessageTree = {
       nav: { home: "Home" },

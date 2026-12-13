@@ -23,11 +23,22 @@ const german = {
 const missing = { greeting: "Hallo, {$name}", nav: { home: "Startseite" } };
 const extra = { ...german, nav: { ...german.nav, settings: "Einstellungen" } };
 
+type OptionalExtra = typeof german & { extras?: string };
+type OptionalNestedExtra = typeof german & {
+  nav: { settings?: string };
+};
+type OptionalNestedLeaf = Omit<typeof german, "nav"> & {
+  nav: { home?: string };
+};
+
 expectTypeOf<ExactCatalog<typeof german, typeof english>>().toEqualTypeOf<
   typeof german
 >();
 expectTypeOf<ExactCatalog<typeof missing, typeof english>>().toBeNever();
 expectTypeOf<ExactCatalog<typeof extra, typeof english>>().toBeNever();
+expectTypeOf<ExactCatalog<OptionalExtra, typeof english>>().toBeNever();
+expectTypeOf<ExactCatalog<OptionalNestedExtra, typeof english>>().toBeNever();
+expectTypeOf<ExactCatalog<OptionalNestedLeaf, typeof english>>().toBeNever();
 expectTypeOf<MessageKey<typeof english>>().toEqualTypeOf<
   "greeting" | "nav.home" | "nav.cart"
 >();

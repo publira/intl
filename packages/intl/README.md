@@ -27,7 +27,7 @@ if (errors.length) {
 }
 ```
 
-`bindMessages` accepts known dotted string-leaf keys. `getMessage` accepts a dynamic string key with the catalog and locale on each call. `formatMessage` formats an already resolved source string. Lookup follows own properties, and a string at an exact top-level key such as `"cart.greeting"` takes precedence over a nested entry. `getSource` returns `undefined` for an absent message.
+`bindMessages` accepts known dotted string-leaf keys. `getMessage` accepts a dynamic string key with the catalog and locale on each call. `formatMessage` formats an already resolved source string. Lookup follows own properties. At each level a string at an exact key such as `"cart.greeting"` takes precedence over walking farther into the tree. If several namespaces match a prefix, lookup tries the shorter prefix first. `getSource` returns `undefined` for an absent message.
 
 Missing keys and invalid MF2 templates throw outside `NODE_ENV=production`. In production, missing keys return the key itself and invalid templates return the original source. An unresolved variable renders as `{$name}` in every environment. Escape literal braces with `\{` and `\}` in MF2 and double the backslashes when writing those escapes in JSON. The formatter uses the supplied locale for number formatting and plural selection and leaves bidi isolation disabled, matching the upstream formatter.
 

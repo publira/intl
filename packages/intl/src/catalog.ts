@@ -9,19 +9,26 @@ export interface MessageTree {
 }
 
 /** The dotted string-leaf keys of a catalog. */
-export type MessageKey<T> = T extends MessageTree
+export type MessageKey<T> = Exclude<MessageKeys<T>, "">;
+
+type MessageKeys<T> = T extends MessageTree
   ? string extends keyof T
     ? string
     : {
         [K in keyof T & (string | number)]: T[K] extends string
           ? `${K}`
-          : `${K}.${MessageKey<T[K]>}`;
+          : `${K}.${MessageKeys<T[K]>}`;
       }[keyof T & (string | number)]
   : never;
 
 type CatalogShape<T> = T extends string
   ? string
-  : { [K in keyof T]: CatalogShape<T[K]> };
+  : {
+      [K in keyof T]-?: [
+        Pick<T, K> extends Required<Pick<T, K>> ? "required" : "optional",
+        CatalogShape<T[K]>,
+      ];
+    };
 
 /** Accept a catalog with the same nested keys as the source catalog. */
 export type ExactCatalog<Candidate, Source> = [Candidate, Source] extends [
@@ -39,31 +46,32 @@ const lookupMessage = (
   catalog: MessageTree,
   key: string
 ): string | undefined => {
-  if (key === "") {
-    return undefined;
-  }
-
   const exact = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
   if (typeof exact === "string") {
     return exact;
   }
 
-  let current: MessageTree | string | undefined = catalog;
-
-  for (const part of key.split(".")) {
-    if (
-      current === undefined ||
-      typeof current !== "object" ||
-      !Object.hasOwn(current, part)
-    ) {
-      return undefined;
+  // Try each own namespace prefix, starting with the first path segment.
+  for (
+    let dot = key.indexOf(".");
+    dot !== -1;
+    dot = key.indexOf(".", dot + 1)
+  ) {
+    const prefix = key.slice(0, dot);
+    const branch = Object.hasOwn(catalog, prefix) ? catalog[prefix] : undefined;
+    if (branch && typeof branch === "object") {
+      const source = lookupMessage(branch, key.slice(dot + 1));
+      if (source !== undefined) {
+        return source;
+      }
     }
-
-    current = current[part];
   }
 
-  return typeof current === "string" ? current : undefined;
+  return undefined;
 };
+
+const readMessage = (catalog: MessageTree, key: string): string | undefined =>
+  key === "" ? undefined : lookupMessage(catalog, key);
 
 const isProduction = (): boolean =>
   typeof process !== "undefined" && process.env.NODE_ENV === "production";
@@ -92,7 +100,7 @@ export const getMessage = (
   key: string,
   values?: MessageValues
 ): string => {
-  const source = lookupMessage(catalog, key);
+  const source = readMessage(catalog, key);
   if (source !== undefined) {
     return formatMessage(source, locale, values);
   }
@@ -124,7 +132,7 @@ export const bindMessages = <
       (key: MessageKey<TCatalog>, values?: MessageValues) =>
         getMessage(catalog, locale, key, values),
       {
-        getSource: (key: MessageKey<TCatalog>) => lookupMessage(catalog, key),
+        getSource: (key: MessageKey<TCatalog>) => readMessage(catalog, key),
         locale,
       }
     )

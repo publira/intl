@@ -2,7 +2,11 @@ import { setImmediate } from "node:timers/promises";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { createGetMessages, createMessage } from "../src/server.js";
+import {
+  createGetMessages,
+  createMessage,
+  getClientMessagesProps,
+} from "../src/server.js";
 
 vi.mock("server-only", () => ({}));
 
@@ -17,6 +21,41 @@ const german = {
 } as const;
 
 type RouteLocale = "us" | "de";
+
+describe("getClientMessagesProps", () => {
+  it("passes only the locale and a null catalog marker for a locale-only provider", () => {
+    const props = getClientMessagesProps(german.locale);
+
+    expect(JSON.stringify(props)).toBe('{"locale":"de-DE","messages":null}');
+  });
+
+  it("passes the selected locale and the explicitly projected catalog", () => {
+    const { greeting } = german.catalog;
+    const props = getClientMessagesProps(german.locale, { greeting });
+
+    expect(props).toStrictEqual({ locale: "de-DE", messages: { greeting } });
+  });
+
+  it("starts the server loader for the selected locale and passes only its result", async () => {
+    const catalogs = { "de-DE": german.catalog, "en-US": english.catalog };
+    const load = vi.fn(async (locale: keyof typeof catalogs) => {
+      await setImmediate();
+      const { greeting } = catalogs[locale];
+      return { greeting };
+    });
+    const props = getClientMessagesProps(german.locale, load);
+
+    expect(load).toHaveBeenCalledExactlyOnceWith("de-DE");
+    expect(props).toStrictEqual({
+      locale: "de-DE",
+      messages: expect.any(Promise),
+    });
+
+    await expect(props.messages).resolves.toStrictEqual({
+      greeting: german.catalog.greeting,
+    });
+  });
+});
 
 describe("createGetMessages", () => {
   it("resolves the current route and uses the loaded catalog's formatting locale", async () => {

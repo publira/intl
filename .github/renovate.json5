@@ -7,5 +7,12 @@
       matchFileNames: ["apps/verification/**"],
       semanticCommitType: "chore",
     },
+    {
+      // Type-check the library against its minimum supported Node.js version.
+      matchManagers: ["npm"],
+      matchFileNames: ["packages/intl/package.json"],
+      matchPackageNames: ["@types/node"],
+      allowedVersions: "24.x",
+    },
   ],
 }

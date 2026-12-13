@@ -11,6 +11,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./server": {
+      "types": "./dist/server.d.mts",
+      "default": "./dist/server.mjs"
     }
   },
   "scripts": {
@@ -20,7 +24,8 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "messageformat": "4.1.0"
+    "messageformat": "4.1.0",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

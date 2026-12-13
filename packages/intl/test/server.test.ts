@@ -1,0 +1,124 @@
+import { setImmediate } from "node:timers/promises";
+
+import { describe, expect, it, vi } from "vitest";
+
+import { createGetMessages, createMessage } from "../src/server.js";
+
+vi.mock("server-only", () => ({}));
+
+const english = {
+  catalog: { greeting: "Hello, {$name}!", total: "{$amount :number}" },
+  locale: "en-US",
+} as const;
+
+const german = {
+  catalog: { greeting: "Hallo, {$name}!", total: "{$amount :number}" },
+  locale: "de-DE",
+} as const;
+
+type RouteLocale = "us" | "de";
+
+describe("createGetMessages", () => {
+  it("resolves the current route and uses the loaded catalog's formatting locale", async () => {
+    const loaders = {
+      de: vi.fn(() => Promise.resolve(german)),
+      us: vi.fn(() => Promise.resolve(english)),
+    };
+    const resolveLocale = vi.fn((): Promise<RouteLocale> =>
+      Promise.resolve("de")
+    );
+    const load = vi.fn((locale: RouteLocale) => loaders[locale]());
+    const getMessages = createGetMessages(load, resolveLocale);
+
+    const t = await getMessages();
+
+    expect(resolveLocale).toHaveBeenCalledExactlyOnceWith();
+    expect(load).toHaveBeenCalledExactlyOnceWith("de");
+    expect(loaders.de).toHaveBeenCalledOnce();
+    expect(loaders.us).not.toHaveBeenCalled();
+    expect(t("greeting", { name: "Ada" })).toBe("Hallo, Ada!");
+    expect(t("total", { amount: 1234.5 })).toBe("1.234,5");
+    expect(t.locale).toBe("de-DE");
+    expect(t.getSource("greeting")).toBe("Hallo, {$name}!");
+    expect(loaders.de).toHaveBeenCalledOnce();
+  });
+
+  it("bypasses locale resolution when given a locale", async () => {
+    const loaders = {
+      de: vi.fn(() => Promise.resolve(german)),
+      us: vi.fn(() => Promise.resolve(english)),
+    };
+    const resolveLocale = vi.fn((): Promise<RouteLocale> =>
+      Promise.resolve("de")
+    );
+    const getMessages = createGetMessages(
+      (locale) => loaders[locale](),
+      resolveLocale
+    );
+
+    const t = await getMessages("us");
+
+    expect(resolveLocale).not.toHaveBeenCalled();
+    expect(loaders.us).toHaveBeenCalledOnce();
+    expect(loaders.de).not.toHaveBeenCalled();
+    expect(t("total", { amount: 1234.5 })).toBe("1,234.5");
+  });
+
+  it("keeps interleaved requests bound to their own catalogs", async () => {
+    const loaders = {
+      de: () => Promise.resolve(german),
+      us: async () => {
+        await setImmediate();
+        return english;
+      },
+    };
+    const resolveLocale = vi
+      .fn<() => Promise<RouteLocale>>()
+      .mockResolvedValueOnce("us")
+      .mockResolvedValueOnce("de");
+    const load = vi.fn((locale: RouteLocale) => loaders[locale]());
+    const getMessages = createGetMessages(load, resolveLocale);
+
+    const finished = vi.fn();
+    const first = getMessages().then((t) => {
+      finished(t.locale);
+      return t;
+    });
+    const second = getMessages().then((t) => {
+      finished(t.locale);
+      return t;
+    });
+    const [us, de] = await Promise.all([first, second]);
+
+    expect(load.mock.calls).toEqual([["us"], ["de"]]);
+    expect(finished.mock.calls).toEqual([["de-DE"], ["en-US"]]);
+    expect(us("greeting", { name: "Ada" })).toBe("Hello, Ada!");
+    expect(de("greeting", { name: "Ada" })).toBe("Hallo, Ada!");
+    expect(us.locale).toBe("en-US");
+    expect(de.locale).toBe("de-DE");
+  });
+});
+
+describe("createMessage", () => {
+  it("renders with values and accepts an explicit locale", async () => {
+    const loaders = { de: german, us: english };
+    const resolveLocale = vi.fn((): Promise<RouteLocale> =>
+      Promise.resolve("de")
+    );
+    const Message = createMessage(
+      createGetMessages(
+        (locale) => Promise.resolve(loaders[locale]),
+        resolveLocale
+      )
+    );
+
+    await expect(
+      Message({ locale: "us", message: "greeting", values: { name: "Ada" } })
+    ).resolves.toBe("Hello, Ada!");
+    expect(resolveLocale).not.toHaveBeenCalled();
+    await expect(
+      Message({ message: "greeting", values: { name: "Ada" } })
+    ).resolves.toBe("Hallo, Ada!");
+    expect(resolveLocale).toHaveBeenCalledOnce();
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["oxc.oxc-vscode"]
+    }
+  },
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0.5": {}
+  },
+  "image": "ghcr.io/publira/base-images/publira-dev:2026.11.12@sha256:a51fdc53a72e0ea5709548bc69076aa3a719a2abffddb46f67d961b410782b74",
+  "mounts": [
+    "source=publira-intl-claude-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    "source=publira-intl-codex-${devcontainerId},target=/home/vscode/.codex,type=volume",
+    "source=publira-intl-gemini-${devcontainerId},target=/home/vscode/.gemini,type=volume",
+    "source=publira-intl-gh-${devcontainerId},target=/home/vscode/.config/gh,type=volume",
+    "source=publira-intl-grok-${devcontainerId},target=/home/vscode/.grok,type=volume"
+  ],
+  "name": "Publira Intl",
+  "postCreateCommand": ".devcontainer/post-create.sh"
+}

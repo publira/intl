@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { Cart, CartMessagesProvider } from "./cart";
 import { selectClientMessages } from "./client-catalog";
-import { getMessages, loadCatalog, resolveLocale } from "./i18n";
+import { getMessages, loadCatalog, Message, resolveLocale } from "./i18n";
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const t = await getMessages();
@@ -23,7 +23,9 @@ const FixtureContent = async () => {
 
   return (
     <>
-      <h1>{t("fixtureHeading", { guest: "Ada" })}</h1>
+      <h1>
+        <Message message="fixtureHeading" values={{ guest: "Ada" }} />
+      </h1>
       <p>{formatRichMessage(t, "fixtureGuide", guideMarkup)}</p>
     </>
   );

@@ -8,6 +8,7 @@ import { formatRichMessage } from "../src/react.js";
 import {
   createGetMessages,
   createMessage,
+  createServerMessages,
   getClientMessagesProps,
 } from "../src/server.js";
 
@@ -183,5 +184,29 @@ describe("createMessage", () => {
       Message({ message: "greeting", values: { name: "Ada" } })
     ).resolves.toBe("Hallo, Ada!");
     expect(resolveLocale).toHaveBeenCalledOnce();
+  });
+});
+
+describe("createServerMessages", () => {
+  it("binds the accessor and component to the same locale resolver and loader", async () => {
+    const loaders = { de: german, us: english };
+    const resolveLocale = vi.fn((): Promise<RouteLocale> =>
+      Promise.resolve("de")
+    );
+    const load = vi.fn((locale: RouteLocale) =>
+      Promise.resolve(loaders[locale])
+    );
+    const { getMessages, Message } = createServerMessages(load, resolveLocale);
+
+    const t = await getMessages();
+    expect(t("greeting", { name: "Ada" })).toBe("Hallo, Ada!");
+    await expect(
+      Message({ message: "greeting", values: { name: "Ada" } })
+    ).resolves.toBe("Hallo, Ada!");
+    await expect(
+      Message({ locale: "us", message: "greeting", values: { name: "Ada" } })
+    ).resolves.toBe("Hello, Ada!");
+    expect(resolveLocale).toHaveBeenCalledTimes(2);
+    expect(load.mock.calls).toEqual([["de"], ["de"], ["us"]]);
   });
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { createGetMessages } from "@publira/intl/server";
+import { createServerMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
 import { locale as getRootLocale } from "next/root-params";
 
@@ -38,4 +38,7 @@ export const loadCatalog = async (locale: Locale) => {
   return { catalog, locale: formattingLocale };
 };
 
-export const getMessages = createGetMessages(loadCatalog, resolveLocale);
+export const { getMessages, Message } = createServerMessages(
+  loadCatalog,
+  resolveLocale
+);

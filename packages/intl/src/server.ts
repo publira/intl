@@ -1,6 +1,6 @@
 import "server-only";
 import { bindMessages } from "./catalog.js";
-import type { MessageAccessor, MessageTree } from "./catalog.js";
+import type { MessageAccessor, MessageKey, MessageTree } from "./catalog.js";
 import type { MessageValues } from "./format.js";
 
 interface LoadedCatalog {
@@ -65,3 +65,20 @@ export const createMessage = <TKey extends string, TLocale extends string>(
     const t = await getMessages(locale);
     return t(message, values);
   };
+
+/** Create an app's server translation accessor and Message component. */
+export const createServerMessages = <
+  TLocale extends string,
+  TLoadResult extends Promise<LoadedCatalog>,
+>(
+  load: (locale: TLocale) => TLoadResult,
+  resolveLocale: () => Promise<TLocale>
+): {
+  getMessages: ReturnType<typeof createGetMessages<TLocale, TLoadResult>>;
+  Message: ReturnType<
+    typeof createMessage<MessageKey<Awaited<TLoadResult>["catalog"]>, TLocale>
+  >;
+} => {
+  const getMessages = createGetMessages(load, resolveLocale);
+  return { getMessages, Message: createMessage(getMessages) };
+};

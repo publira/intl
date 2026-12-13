@@ -93,7 +93,7 @@ Unknown tags preserve their contents, and standalone markers such as `{#break/}`
 
 ## Next.js App Router
 
-Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
+Import `createServerMessages` from `@publira/intl/server` in a server module. Pass a loader that returns `{ catalog, locale }` and an async locale resolver once to get a typed `Message` Server Component and a `getMessages` accessor. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
 
 With Next.js 16.3 or later, place the root layout at `app/[locale]/layout.tsx` to use the generated `locale()` getter from `next/root-params`. Next.js generates the getter types during `next dev`, `next build`, or `next typegen`. The resolver can read the route locale directly in shared server code, so callers can use `getMessages()` without passing `params` through components. [Next.js `next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params)
 
@@ -102,7 +102,7 @@ In this example, `messages/us.ts` exports `locale = "en-US"` and `catalog = { ho
 ```ts
 // app/[locale]/i18n.ts
 import "server-only";
-import { createGetMessages } from "@publira/intl/server";
+import { createServerMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
 import { locale as getRootLocale } from "next/root-params";
 
@@ -118,7 +118,7 @@ const isLocale = (locale: string): locale is Locale =>
 
 export const locales = Object.keys(loaders).filter(isLocale);
 
-export const getMessages = createGetMessages(
+export const { getMessages, Message } = createServerMessages(
   (locale) => loaders[locale](),
   async () => {
     const locale = await getRootLocale();
@@ -133,8 +133,6 @@ export const getMessages = createGetMessages(
 
 ```tsx
 // app/[locale]/layout.tsx
-import type { ReactNode } from "react";
-
 import { getMessages, locales } from "./i18n";
 
 export const dynamicParams = false;
@@ -145,9 +143,7 @@ export function generateStaticParams() {
 
 export default async function RootLayout({
   children,
-}: {
-  children: ReactNode;
-}) {
+}: LayoutProps<"/[locale]">) {
   const { locale } = await getMessages();
   return (
     <html lang={locale}>
@@ -159,12 +155,9 @@ export default async function RootLayout({
 
 ```tsx
 // app/[locale]/page.tsx
-import { createMessage } from "@publira/intl/server";
 import type { Metadata } from "next";
 
-import { getMessages } from "./i18n";
-
-const Message = createMessage(getMessages);
+import { getMessages, Message } from "./i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMessages();
@@ -184,7 +177,7 @@ For a string in a Server Component, use `const t = await getMessages()` and rend
 
 The example generates both locale paths at build time and returns 404 for unlisted locales. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js `generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
 
-On earlier Next.js 16 releases or when the locale segment is below the root layout, pass a custom resolver to `createGetMessages`. For example, it can read and validate `locale` from the `params` prop supplied to your page or layout.
+On earlier Next.js 16 releases or when the locale segment is below the root layout, supply a resolver that reads and validates `locale` from the `params` prop supplied to your page or layout. The server entry also exports `createGetMessages` to build an accessor and `createMessage` to turn an existing accessor into a Server Component.
 
 ### Client Components
 

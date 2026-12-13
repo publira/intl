@@ -139,7 +139,9 @@ for (const [slug, expected] of Object.entries(translations)) {
     const html = (await document?.text()) ?? "";
 
     expect(html).toContain(`<html lang="${expected.locale}">`);
-    expect(html).toContain(`<h1>${expected.heading}</h1>`);
+    expect(html.replaceAll("<!-- -->", "")).toContain(
+      `<h1>${expected.heading}</h1>`
+    );
     expect(html).toContain(`<title>${expected.title}</title>`);
     expect(html).toContain(expected.clientSource);
     expect(html).toContain(expected.cart[0]);

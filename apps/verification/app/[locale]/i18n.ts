@@ -2,10 +2,17 @@ import "server-only";
 import { createGetMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
 
+import type en from "./messages/en.json";
+
+export type Catalog = typeof en;
+
 const loaders = {
-  de: () => import("./messages/de"),
-  en: () => import("./messages/en"),
-};
+  de: { locale: "de-DE", load: () => import("./messages/de.json") },
+  en: { locale: "en-GB", load: () => import("./messages/en.json") },
+} as const satisfies Record<
+  string,
+  { locale: string; load: () => Promise<{ default: Catalog }> }
+>;
 
 type Locale = keyof typeof loaders;
 export type LocaleParams = Promise<{ locale: string }>;
@@ -24,7 +31,12 @@ export const resolveLocale = async (params: LocaleParams) => {
   return locale;
 };
 
-export const loadCatalog = (locale: Locale) => loaders[locale]();
+export const loadCatalog = async (locale: Locale) => {
+  const { locale: formattingLocale, load } = loaders[locale];
+  const { default: catalog } = await load();
+
+  return { catalog, locale: formattingLocale };
+};
 
 export const getPageMessages = (params: LocaleParams) =>
   createGetMessages(loadCatalog, () => resolveLocale(params))();

@@ -1,6 +1,10 @@
 import { expectTypeOf } from "vitest";
 
-import { createGetMessages, createMessage } from "../src/server.js";
+import {
+  createGetMessages,
+  createMessage,
+  createServerMessages,
+} from "../src/server.js";
 
 const loaders = {
   de: () =>
@@ -41,3 +45,11 @@ await getMessages("de-DE");
 await Message({ message: "nav.missing" });
 // @ts-expect-error The server component uses the same locale type.
 await Message({ locale: "de-DE", message: "nav.home" });
+
+const server = createServerMessages(
+  (locale) => loaders[locale](),
+  (): Promise<RouteLocale> => Promise.resolve("us")
+);
+
+expectTypeOf(server.getMessages).toEqualTypeOf<typeof getMessages>();
+expectTypeOf(server.Message).toEqualTypeOf<typeof Message>();

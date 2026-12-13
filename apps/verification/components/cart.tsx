@@ -3,7 +3,7 @@
 import { createClientMessages } from "@publira/intl/client";
 import { useState } from "react";
 
-import type { ClientCatalog } from "./client-catalog";
+import type { ClientCatalog } from "../lib/client-catalog";
 
 const { ClientMessagesProvider: CartMessagesProvider, useClientMessages } =
   createClientMessages<ClientCatalog>();

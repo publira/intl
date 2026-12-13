@@ -35,8 +35,8 @@ Run `validateCatalogs` from `@publira/intl/validation` at build time on the app'
 ```ts
 import { validateCatalogs } from "@publira/intl/validation";
 
-import { catalog as german } from "./app/[locale]/messages/de";
-import { catalog as english } from "./app/[locale]/messages/us";
+import { catalog as german } from "./lib/messages/de";
+import { catalog as english } from "./lib/messages/us";
 
 const errors = validateCatalogs({ "en-GB": english, "de-DE": german });
 if (errors.length) {
@@ -93,15 +93,18 @@ Unknown tags preserve their contents, and standalone markers such as `{#break/}`
 
 ## Next.js App Router
 
-Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
+Import `createServerMessages` from `@publira/intl/server` in a server module. Pass a loader that returns `{ catalog, locale }` and an async locale resolver once to get a typed `Message` Server Component and a `getMessages` accessor. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
 
-In this example, `messages/us.ts` exports `locale = "en-US"` and `catalog = { home: { title: "Welcome", greeting: "Hello, {$name}!" } }`. The German module exports the same keys with German translations and `locale = "de-DE"`.
+With Next.js 16.3 or later, place the root layout at `app/[locale]/layout.tsx` to use the generated `locale()` getter from `next/root-params`. Next.js generates the getter types during `next dev`, `next build`, or `next typegen`. The resolver can read the route locale directly in shared server code, so callers can use `getMessages()` without passing `params` through components. [Next.js `next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params)
+
+In this example, `lib/messages/us.ts` exports `locale = "en-US"` and `catalog = { home: { title: "Welcome", greeting: "Hello, {$name}!" } }`. The German module at `lib/messages/de.ts` exports the same keys with German translations and `locale = "de-DE"`.
 
 ```ts
-// app/[locale]/i18n.ts
+// lib/i18n.ts
 import "server-only";
-import { createGetMessages } from "@publira/intl/server";
+import { createServerMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
+import { locale as getRootLocale } from "next/root-params";
 
 const loaders = {
   de: () => import("./messages/de"),
@@ -109,52 +112,59 @@ const loaders = {
 };
 
 type Locale = keyof typeof loaders;
-export type LocaleParams = Promise<{ locale: string }>;
 
 const isLocale = (locale: string): locale is Locale =>
   Object.hasOwn(loaders, locale);
 
 export const locales = Object.keys(loaders).filter(isLocale);
 
-export const getPageMessages = (params: LocaleParams) =>
-  createGetMessages(
-    (locale) => loaders[locale](),
-    async () => {
-      const { locale } = await params;
-      if (!isLocale(locale)) {
-        notFound();
-      }
-
-      return locale;
+export const { getMessages, Message } = createServerMessages(
+  (locale) => loaders[locale](),
+  async () => {
+    const locale = await getRootLocale();
+    if (!isLocale(locale)) {
+      notFound();
     }
-  );
+
+    return locale;
+  }
+);
 ```
 
 ```tsx
-// app/[locale]/page.tsx
-import { createMessage } from "@publira/intl/server";
-import type { Metadata } from "next";
+// app/[locale]/layout.tsx
+import { getMessages, locales } from "../../lib/i18n";
 
-import { getPageMessages, locales } from "./i18n";
-import type { LocaleParams } from "./i18n";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: LocaleParams;
-}): Promise<Metadata> {
-  const t = await getPageMessages(params)();
+export default async function RootLayout({
+  children,
+}: LayoutProps<"/[locale]">) {
+  const { locale } = await getMessages();
+  return (
+    <html lang={locale}>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+```tsx
+// app/[locale]/page.tsx
+import type { Metadata } from "next";
+
+import { getMessages, Message } from "../../lib/i18n";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMessages();
   return { title: t("home.title") };
 }
 
-export default async function Home({ params }: { params: LocaleParams }) {
-  const getMessages = getPageMessages(params);
-  const Message = createMessage(getMessages);
-
+export default function Home() {
   return (
     <h1>
       <Message message="home.greeting" values={{ name: "Ada" }} />
@@ -165,19 +175,21 @@ export default async function Home({ params }: { params: LocaleParams }) {
 
 For a string in a Server Component, use `const t = await getMessages()` and render `t("home.greeting", { name: "Ada" })`. Reuse that accessor for more strings or read raw MF2 with `t.getSource(key)` and its formatting tag with `t.locale`. Each call to `getMessages` invokes the selected loader. When the app has already resolved a locale, `getMessages("de")` and `<Message locale="de" message="home.title" />` bypass the resolver.
 
-The example reads `params` supplied by the App Router and generates both locale paths at build time. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js generateStaticParams](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
+The example generates both locale paths at build time and returns 404 for unlisted locales. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js `generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
+
+On earlier Next.js 16 releases or when the locale segment is below the root layout, supply a resolver that reads and validates `locale` from the `params` prop supplied to your page or layout. The server entry also exports `createGetMessages` to build an accessor and `createMessage` to turn an existing accessor into a Server Component.
 
 ### Client Components
 
 With React 19, call `createClientMessages` once at module scope in an app-owned `"use client"` module. Give it the type of the catalog subset that Client Components may use. A locale-only app can call `createClientMessages()` and use just `ClientMessagesProvider` and `useClientLocale`.
 
 ```tsx
-// app/[locale]/client-messages.tsx
+// components/client-messages.tsx
 "use client";
 
 import { createClientMessages } from "@publira/intl/client";
 
-import type { ClientCatalog } from "./client-catalog";
+import type { ClientCatalog } from "../lib/client-catalog";
 
 export const { ClientMessagesProvider, useClientLocale, useClientMessages } =
   createClientMessages<ClientCatalog>();
@@ -186,7 +198,7 @@ export const { ClientMessagesProvider, useClientLocale, useClientMessages } =
 Define the projection in a server module. Select each key or namespace you want to send to the browser. A TypeScript type annotation by itself leaves the runtime object intact.
 
 ```ts
-// app/[locale]/client-catalog.ts
+// lib/client-catalog.ts
 import "server-only";
 import type { catalog } from "./messages/us";
 
@@ -206,11 +218,11 @@ For locale-only pages, pass the resolved formatting tag as the provider's only d
 Given a resolved formatting tag and selected catalog, pass them as provider props. You can also pass a server-owned loader to `getClientMessagesProps`. It receives the selected locale, and its result becomes the `messages` prop.
 
 ```tsx
-// In a Server Component with the active locale's catalog already loaded
+// In a Server Component in app/[locale] with the active catalog already loaded
 import { getClientMessagesProps } from "@publira/intl/server";
 
-import { selectClientMessages } from "./client-catalog";
-import { ClientMessagesProvider } from "./client-messages";
+import { ClientMessagesProvider } from "../../components/client-messages";
+import { selectClientMessages } from "../../lib/client-catalog";
 
 // Render this with the resolved formatting locale and the active catalog.
 <ClientMessagesProvider

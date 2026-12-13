@@ -1,5 +1,13 @@
 # App Router consumer verification
 
-From the repository root, run `pnpm install --frozen-lockfile` and `pnpm verify:app-router`. On a fresh Linux runner, add `--with-deps` to install Chromium's system dependencies as well.
+Run these commands from the repository root:
 
-The command packs `@publira/intl`, copies this fixture to a temporary directory, and uses npm to install the archive alongside the fixture's locked dependencies. Playwright starts the production build and checks the prerendered `/de` and `/en` routes and their `/locale-only` counterparts. It checks the HTML, RSC responses from real browser navigation, and browser-loaded JavaScript for unexpected catalog data.
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir apps/verification exec playwright install --only-shell chromium
+pnpm verify:app-router
+```
+
+On a fresh Linux runner, add `--with-deps` to the Playwright install command to install Chromium's system dependencies.
+
+Playwright builds and serves the production Next.js fixture with the workspace library. The tests check the prerendered `/de` and `/en` routes and their locale-only counterparts, including the catalog data visible in HTML, navigation RSC responses, and browser-loaded JavaScript.

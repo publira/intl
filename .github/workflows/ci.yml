@@ -93,5 +93,8 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Verify / Packed App Router Consumer
-        run: pnpm verify:app-router --with-deps
+      - name: Setup / Chromium
+        run: pnpm --dir apps/verification exec playwright install --with-deps --only-shell chromium
+
+      - name: Verify / App Router Consumer
+        run: pnpm verify:app-router

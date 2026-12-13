@@ -2,12 +2,8 @@
   "name": "intl-app-router-verification",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build": "next build",
-    "start": "next start --hostname 127.0.0.1",
-    "test": "playwright test"
-  },
   "dependencies": {
+    "@publira/intl": "workspace:*",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

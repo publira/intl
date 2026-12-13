@@ -50,9 +50,13 @@ const noCatalog = [
   translations.en.clientSource,
 ];
 
-const { routes } = JSON.parse(
-  readFileSync(".next/prerender-manifest.json", "utf-8")
-) as { routes: Record<string, unknown> };
+const expectPrerendered = (route: string) => {
+  const manifest = new URL("../.next/prerender-manifest.json", import.meta.url);
+  const { routes } = JSON.parse(readFileSync(manifest, "utf-8")) as {
+    routes: Record<string, unknown>;
+  };
+  expect(Object.hasOwn(routes, route), `${route} was prerendered`).toBe(true);
+};
 
 const expectNoCatalogData = (
   body: string,
@@ -127,7 +131,7 @@ for (const [slug, expected] of Object.entries(translations)) {
     context,
     page,
   }) => {
-    expect(Object.hasOwn(routes, route), `${route} was prerendered`).toBe(true);
+    expectPrerendered(route);
     const forbidden = [...serverOnly, translations[other].clientSource];
     const checkEntryScripts = trackScripts(page);
     const document = await page.goto(route);
@@ -171,10 +175,7 @@ for (const [slug, expected] of Object.entries(translations)) {
     context,
     page,
   }) => {
-    expect(
-      Object.hasOwn(routes, localeOnly),
-      `${localeOnly} was prerendered`
-    ).toBe(true);
+    expectPrerendered(localeOnly);
     const checkEntryScripts = trackScripts(page);
     const document = await page.goto(localeOnly);
     expect(document?.ok()).toBe(true);

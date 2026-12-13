@@ -1,9 +1,17 @@
 # @publira/intl
 
-Format nested message catalogs with Unicode MessageFormat 2. Bind an app-owned catalog to its BCP 47 formatting locale. The package requires Node.js 24 or later.
+Format nested message catalogs with Unicode MessageFormat 2. Bind an app-owned catalog to its BCP 47 formatting locale. The ESM package supports Node.js 24 or later, Next.js 16 App Router, and React 19. The React and Next.js peers are optional for consumers of the core and validation APIs. React consumers supply React 19, and App Router consumers supply Next.js 16 and its React and React DOM dependencies. TypeScript consumers of the React APIs also install `@types/react` 19.
+
+| Entry | API |
+| --- | --- |
+| `@publira/intl` | Framework-neutral catalog types, lookup, and formatting |
+| `@publira/intl/validation` | Build-time catalog validation and MF2 variable inspection |
+| `@publira/intl/server` | App Router server accessors and client provider props |
+| `@publira/intl/client` | Client provider factory and hooks |
+| `@publira/intl/react` | Rich-message rendering for Server and Client Components |
 
 ```ts
-import { bindMessages, validateCatalogs } from "@publira/intl";
+import { bindMessages } from "@publira/intl";
 import type { ExactCatalog } from "@publira/intl";
 
 const english = { cart: { greeting: "Hello, {$name}!" } };
@@ -14,8 +22,23 @@ const t = bindMessages(checkedGerman, "de-DE");
 t("cart.greeting", { name: "Ada" }); // "Hallo, Ada!"
 t.getSource("cart.greeting"); // "Hallo, {$name}!"
 t.locale; // "de-DE"
+```
 
-const errors = validateCatalogs({ "en-GB": english, "de-DE": checkedGerman });
+`bindMessages` accepts known dotted string-leaf keys. `getMessage` accepts a dynamic string key with the catalog and locale on each call. `formatMessage` formats an already resolved source string. Lookup follows own properties. At each level a string at an exact key such as `"cart.greeting"` takes precedence over walking farther into the tree. If several namespaces match a prefix, lookup tries the shorter prefix first. `getSource` returns `undefined` for an absent message.
+
+Missing keys and invalid MF2 templates throw outside `NODE_ENV=production`. In production, missing keys return the key itself and invalid templates return the original source. An unresolved variable renders as `{$name}` in every environment. Escape literal braces with `\{` and `\}` in MF2 and double the backslashes when writing those escapes in JSON. The formatter uses the supplied locale for number formatting and plural selection and leaves bidi isolation disabled, matching the upstream formatter.
+
+## Catalog validation
+
+Run `validateCatalogs` from `@publira/intl/validation` at build time on the app's catalogs.
+
+```ts
+import { validateCatalogs } from "@publira/intl/validation";
+
+import { catalog as german } from "./app/[locale]/messages/de";
+import { catalog as english } from "./app/[locale]/messages/us";
+
+const errors = validateCatalogs({ "en-GB": english, "de-DE": german });
 if (errors.length) {
   throw new Error(
     errors
@@ -27,15 +50,20 @@ if (errors.length) {
 }
 ```
 
-`bindMessages` accepts known dotted string-leaf keys. `getMessage` accepts a dynamic string key with the catalog and locale on each call. `formatMessage` formats an already resolved source string. Lookup follows own properties. At each level a string at an exact key such as `"cart.greeting"` takes precedence over walking farther into the tree. If several namespaces match a prefix, lookup tries the shorter prefix first. `getSource` returns `undefined` for an absent message.
-
-Missing keys and invalid MF2 templates throw outside `NODE_ENV=production`. In production, missing keys return the key itself and invalid templates return the original source. An unresolved variable renders as `{$name}` in every environment. Escape literal braces with `\{` and `\}` in MF2 and double the backslashes when writing those escapes in JSON. The formatter uses the supplied locale for number formatting and plural selection and leaves bidi isolation disabled, matching the upstream formatter.
-
-Run `validateCatalogs` at build time on the app's catalogs. It checks every string leaf for MF2 syntax and data model errors. It compares each catalog with the first locale for leaf paths and external variable names. Each diagnostic includes the locale, dotted key, original path segments, and an explanation. A valid set returns an empty array.
+Validation checks every string leaf for MF2 syntax and data model errors. It compares each catalog with the first locale for leaf paths and external variable names. Each diagnostic includes the locale, dotted key, original path segments, and an explanation. A valid set returns an empty array.
 
 Catalog messages can use declarations, selection, and markup. The catalog policy allows `:integer`, `:number`, `:offset`, and `:string`. Write `{$name}` for a variable. The legacy bare placeholder `{name}` is rejected because MF2 interprets it as literal text. A translation can use `.input {$name}` to declare a variable it receives without rendering it.
 
-pnpm includes the workspace's `LICENSE` in the package.
+## Build and pack
+
+From the repository root, run the standard pnpm pack command. The package's `prepack` script builds the ESM modules and declarations.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
+```
+
+Install the resulting archive in a consumer with `npm install /path/to/dist/publira-intl.tgz`. CI inspects the archive, checks its exports with Publint, and imports the runtime from an isolated npm installation.
 
 ## Rich messages in React
 
@@ -65,7 +93,7 @@ Unknown tags preserve their contents, and standalone markers such as `{#break/}`
 
 ## Next.js App Router
 
-Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs`.
+Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
 
 In this example, `messages/us.ts` exports `locale = "en-US"` and `catalog = { home: { title: "Welcome", greeting: "Hello, {$name}!" } }`. The German module exports the same keys with German translations and `locale = "de-DE"`.
 
@@ -169,7 +197,13 @@ export function selectClientMessages({ home }: typeof catalog) {
 export type ClientCatalog = ReturnType<typeof selectClientMessages>;
 ```
 
-Given a resolved formatting tag and selected catalog, pass them as provider props. For a locale-only page, call `getClientMessagesProps(locale)` or pass just the provider's `locale` prop. You can also pass a server-owned loader to `getClientMessagesProps`. It receives the selected locale, and its result becomes the `messages` prop.
+For locale-only pages, pass the resolved formatting tag as the provider's only data prop.
+
+```tsx
+<ClientMessagesProvider locale={locale}>{children}</ClientMessagesProvider>
+```
+
+Given a resolved formatting tag and selected catalog, pass them as provider props. You can also pass a server-owned loader to `getClientMessagesProps`. It receives the selected locale, and its result becomes the `messages` prop.
 
 ```tsx
 // In a Server Component with the active locale's catalog already loaded

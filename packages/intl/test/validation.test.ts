@@ -4,7 +4,7 @@ import {
   catalogMessageError,
   messageVariables,
   validateCatalogs,
-} from "../src/index.js";
+} from "../src/validation.js";
 
 describe("validateCatalogs", () => {
   it("accepts translated catalogs whose messages read the same variables", () => {

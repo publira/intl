@@ -1,6 +1,6 @@
 # @publira/intl
 
-Format nested message catalogs with Unicode MessageFormat 2. Bind an app-owned catalog to its BCP 47 formatting locale.
+Format nested message catalogs with Unicode MessageFormat 2. Bind an app-owned catalog to its BCP 47 formatting locale. The package requires Node.js 24 or later.
 
 ```ts
 import { bindMessages, validateCatalogs } from "@publira/intl";

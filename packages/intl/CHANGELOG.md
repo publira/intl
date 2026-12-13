@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/publira/intl/compare/v0.1.0...v0.1.1) (2026-12-13)
+
+
+### Features
+
+* **intl:** expose server messages for Next.js root params ([#34](https://github.com/publira/intl/issues/34)) ([eba97c3](https://github.com/publira/intl/commit/eba97c392c1325fd0f00ae7b08b19dc26fecfd3d))
+
 ## 0.1.0 (2026-12-13)
 
 

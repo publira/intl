@@ -37,6 +37,32 @@ Catalog messages can use declarations, selection, and markup. The catalog policy
 
 pnpm includes the workspace's `LICENSE` in the package.
 
+## Rich messages in React
+
+Import `formatRichMessage` from `@publira/intl/react` in a Server or Client Component with React 19. Pass an accessor you already have from `bindMessages`, `await getMessages()`, or `useClientMessages()`. The helper reads the selected source and formatting locale from that accessor. The message key is typed against its catalog, including any client subset.
+
+Given the MF2 message `Read {#link}the {#emphasis}guide{/emphasis}{/link}, {$name}.`, render it with app-owned elements and props.
+
+```tsx
+import { formatRichMessage } from "@publira/intl/react";
+
+<p>
+  {formatRichMessage(
+    t,
+    "help.guide",
+    {
+      link: (children) => <a href="/help">{children}</a>,
+      emphasis: (children) => <em>{children}</em>,
+    },
+    { name: "Ada" }
+  )}
+</p>;
+```
+
+The translation controls the order and nesting of MF2 markup. A renderer receives only the translated child nodes of a matched pair. The callback supplies all element props, including the link destination. The helper ignores markup options and IDs. React escapes catalog text and interpolated values when rendering them as children. Calling `t("help.guide", { name: "Ada" })` still yields the plain string `Read the guide, Ada.`
+
+Unknown tags preserve their contents, and standalone markers such as `{#break/}` are ignored. A closing marker pairs only with the most recent still-open tag when the names match. Stray or mismatched closing markers are ignored. Open tags left at the end have no wrapper, and any matched tags inside them keep their rendered elements. Missing keys and invalid MF2 templates use the same development errors and production text fallbacks as the plain accessor.
+
 ## Next.js App Router
 
 Import `createGetMessages` and `createMessage` from `@publira/intl/server` in server modules. The app supplies an async locale resolver and a loader that returns `{ catalog, locale }`. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs`.

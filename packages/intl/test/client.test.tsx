@@ -7,9 +7,11 @@ import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 import { createClientMessages } from "../src/client.js";
+import { formatRichMessage } from "../src/react.js";
+import type { RichMessageRenderer } from "../src/react.js";
 
 const messages = {
-  cart: { greeting: "Hallo, {$name}!" },
+  cart: { greeting: "Hallo, {$name}!", rich: "{#emphasis}{$name}{/emphasis}" },
   // oxlint-disable-next-line unicorn/no-thenable -- An MF2 string named then is a valid catalog key.
   then: "Später",
 };
@@ -17,6 +19,23 @@ const { ClientMessagesProvider, useClientLocale, useClientMessages } =
   createClientMessages<typeof messages, "de-DE">();
 
 const Locale = () => <p>{useClientLocale()}</p>;
+const renderEmphasis: RichMessageRenderer = (children) => <em>{children}</em>;
+
+const RichGreeting = () => {
+  const t = useClientMessages();
+  const [name, setName] = useState("Ada");
+
+  return (
+    <button onClick={() => setName("Grace")} type="button">
+      {formatRichMessage(
+        t,
+        "cart.rich",
+        { emphasis: renderEmphasis },
+        { name }
+      )}
+    </button>
+  );
+};
 
 const Greeting = () => {
   const t = useClientMessages();
@@ -109,6 +128,32 @@ it("shows the locale while a selected catalog suspends and renders the translati
     });
     expect(container.textContent).toBe("de-DEHallo, Ada! Später");
     expect(renderToString(app)).not.toContain("Loading messages");
+  } finally {
+    await act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("renders rich messages from the client subset during hydration and state updates", async () => {
+  const app = (
+    <ClientMessagesProvider locale="de-DE" messages={messages}>
+      <RichGreeting />
+    </ClientMessagesProvider>
+  );
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(app);
+  const emphasis = container.querySelector("em");
+  const onRecoverableError = vi.fn();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = hydrateRoot(container, app, { onRecoverableError });
+
+  try {
+    await act(() => Promise.resolve());
+    expect(emphasis?.textContent).toBe("Ada");
+    await act(() => container.querySelector("button")?.click());
+    expect(container.querySelector("em")).toBe(emphasis);
+    expect(emphasis?.textContent).toBe("Grace");
+    expect(onRecoverableError).not.toHaveBeenCalled();
   } finally {
     await act(() => root.unmount());
     vi.unstubAllGlobals();

@@ -1,7 +1,10 @@
 import { setImmediate } from "node:timers/promises";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { formatRichMessage } from "../src/react.js";
 import {
   createGetMessages,
   createMessage,
@@ -58,6 +61,27 @@ describe("getClientMessagesProps", () => {
 });
 
 describe("createGetMessages", () => {
+  it("renders a rich message from the loaded server catalog without loading it again", async () => {
+    const load = vi.fn(() =>
+      Promise.resolve({
+        catalog: { help: "{#link}Hilfe{/link} lesen." },
+        locale: "de-DE",
+      })
+    );
+    const getMessages = createGetMessages(load, () => Promise.resolve("de"));
+    const t = await getMessages();
+
+    expect(
+      renderToStaticMarkup(
+        formatRichMessage(t, "help", {
+          link: (children) => createElement("a", { href: "/help" }, children),
+        })
+      )
+    ).toBe('<a href="/help">Hilfe</a> lesen.');
+    expect(t("help")).toBe("Hilfe lesen.");
+    expect(load).toHaveBeenCalledExactlyOnceWith("de");
+  });
+
   it("resolves the current route and uses the loaded catalog's formatting locale", async () => {
     const loaders = {
       de: vi.fn(() => Promise.resolve(german)),

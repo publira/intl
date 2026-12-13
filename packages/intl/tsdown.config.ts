@@ -3,7 +3,7 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   clean: true,
   dts: true,
-  entry: ["src/index.ts", "src/server.ts", "src/client.tsx"],
+  entry: ["src/index.ts", "src/server.ts", "src/client.tsx", "src/react.ts"],
   format: ["esm"],
   outputOptions: {
     // Mark the published client entry after bundling and any minification.

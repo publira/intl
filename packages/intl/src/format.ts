@@ -49,6 +49,12 @@ export const formatMessageSource = (
   values?: MessageValues
 ): string => formatterFor(locale, source).format(values, reportFormatError);
 
+export const formatMessageParts = (
+  source: string,
+  locale: string,
+  values?: MessageValues
+) => formatterFor(locale, source).formatToParts(values, reportFormatError);
+
 export const isProduction = (): boolean => {
   // Browser bundlers can substitute the environment value without a process global.
   try {

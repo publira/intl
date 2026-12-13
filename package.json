@@ -6,8 +6,6 @@
     "build": "turbo run build",
     "check": "ultracite check .",
     "fix": "ultracite fix .",
-    "pack:library": "pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz",
-    "check:package": "pnpm --dir packages/intl exec node scripts/check-package.mjs ../../dist/publira-intl.tgz",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },

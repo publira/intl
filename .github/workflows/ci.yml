@@ -56,7 +56,7 @@ jobs:
         run: pnpm test
 
       - name: Build / Pack Library
-        run: pnpm pack:library
+        run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
 
       - name: Validate / Packed Library
-        run: pnpm check:package
+        run: node packages/intl/scripts/check-package.mjs dist/publira-intl.tgz

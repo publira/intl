@@ -56,7 +56,14 @@ Catalog messages can use declarations, selection, and markup. The catalog policy
 
 ## Build and pack
 
-From the repository root, run `pnpm install --frozen-lockfile` and `pnpm pack:library`. The pack command builds a fresh ESM distribution and writes `dist/publira-intl.tgz` with declarations, this README, and the Apache-2.0 license. Install the resulting file in a consumer with `npm install /path/to/dist/publira-intl.tgz`. Run `pnpm check:package` to inspect the archive and verify its exports from an isolated npm installation.
+From the repository root, run the standard pnpm pack command. The package's `prepack` script builds the ESM modules and declarations.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
+```
+
+Install the resulting archive in a consumer with `npm install /path/to/dist/publira-intl.tgz`. CI checks the archive and its public exports with `node packages/intl/scripts/check-package.mjs dist/publira-intl.tgz`.
 
 ## Rich messages in React
 

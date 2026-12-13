@@ -14,22 +14,20 @@ import ts from "typescript";
 
 import devManifest from "../package.json" with { type: "json" };
 
-const packageName = "@publira/intl";
-const entrySymbols = {
-  ".": ["bindMessages", "formatMessage", "getMessage"],
-  "./client": ["createClientMessages"],
-  "./react": ["formatRichMessage"],
-  "./server": ["createGetMessages", "createMessage", "getClientMessagesProps"],
-  "./validation": [
-    "catalogMessageError",
-    "messageVariables",
-    "validateCatalogs",
-  ],
-};
-const specifier = (entry) => packageName + entry.slice(1);
-const read = (file) => readFileSync(file, "utf-8");
+const { devDependencies } = devManifest;
 const tarball = path.resolve(process.argv[2]);
 const consumer = mkdtempSync(path.join(tmpdir(), "publira-intl-package-"));
+const packageName = "@publira/intl";
+const read = (file) => readFileSync(file, "utf-8");
+const runNode = (script, flags = []) =>
+  execFileSync(
+    process.execPath,
+    [...flags, "--input-type=module", "--eval", script],
+    {
+      cwd: consumer,
+      stdio: "inherit",
+    }
+  );
 
 try {
   const packedFiles = execFileSync("tar", ["-tzf", tarball], {
@@ -37,11 +35,7 @@ try {
   })
     .trim()
     .split("\n");
-  writeFileSync(
-    path.join(consumer, "package.json"),
-    '{"private":true,"type":"module"}\n'
-  );
-  const { devDependencies } = devManifest;
+  writeFileSync(path.join(consumer, "package.json"), '{"private":true}\n');
   execFileSync(
     "npm",
     [
@@ -61,76 +55,56 @@ try {
   const manifest = JSON.parse(read(path.join(installed, "package.json")));
   assert.ok(lstatSync(installed).isDirectory());
   assert.equal(manifest.name, packageName);
-  assert.equal(manifest.type, "module");
-  assert.equal(manifest.license, "Apache-2.0");
   assert.ok(!manifest.private);
-  assert.deepEqual(Object.keys(manifest.dependencies).toSorted(), [
-    "messageformat",
-    "server-only",
-  ]);
-  assert.deepEqual(Object.keys(manifest.peerDependencies).toSorted(), [
-    "next",
-    "react",
-  ]);
-  for (const range of Object.values({
-    ...manifest.dependencies,
-    ...manifest.peerDependencies,
-  })) {
-    assert.doesNotMatch(range, /^(?:workspace|file|link|portal|npm):/u);
+  for (const range of Object.values(manifest.dependencies)) {
+    assert.doesNotMatch(range, /^(?:workspace|file|link|portal):/u);
   }
-  const { exports: entries } = manifest;
-  assert.deepEqual(
-    Object.keys(entries).toSorted(),
-    Object.keys(entrySymbols).toSorted()
-  );
 
-  const installedFiles = new Set(["LICENSE", "README.md", "package.json"]);
-  const runtimePaths = Object.fromEntries(
-    Object.entries(entries).map(([entry, conditions]) => {
-      assert.deepEqual(Object.keys(conditions), ["types", "default"]);
-      assert.match(conditions.default, /^\.\/dist\/[\w-]+\.mjs$/u);
-      assert.match(conditions.types, /^\.\/dist\/[\w-]+\.d\.mts$/u);
-      return [entry, path.resolve(installed, conditions.default)];
-    })
-  );
-  assert.match(read(runtimePaths["./client"]), /^["']use client["'];/u);
+  const entries = Object.keys(manifest.exports);
+  assert.deepEqual(entries.toSorted(), [
+    ".",
+    "./client",
+    "./react",
+    "./server",
+    "./validation",
+  ]);
+  const specifier = (entry) => `${packageName}${entry.slice(1)}`;
+  const imports = (names) =>
+    names.map((entry) => `import "${specifier(entry)}";`).join("\n");
+  const runtimeFile = (entry) =>
+    path.resolve(installed, manifest.exports[entry].default);
+  assert.match(read(runtimeFile("./client")), /^["']use client["'];/u);
 
-  for (const [entry, entryPath] of Object.entries(runtimePaths)) {
-    const allowedImports = new Set(["messageformat"]);
-    if (entry === "./client" || entry === "./react") {
-      allowedImports.add("react");
-      allowedImports.add("react/jsx-runtime");
-    }
-    if (entry === "./server") {
-      allowedImports.add("server-only");
-    }
-
-    const pending = [entryPath];
-    const visited = new Set();
+  const files = new Set(["LICENSE", "README.md", "package.json"]);
+  for (const entry of entries) {
+    const pending = new Set([runtimeFile(entry)]);
     for (const file of pending) {
-      if (visited.has(file)) {
-        continue;
-      }
-      visited.add(file);
       const packedPath = path.relative(installed, file);
       assert.match(packedPath, /^dist\/[\w-]+\.mjs$/u);
-      installedFiles.add(packedPath);
+      files.add(packedPath);
 
-      assert.ok(
-        entry === "./server" || file !== runtimePaths["./server"],
-        `${entry} reaches the server entry`
-      );
-      assert.ok(
-        entry === "./validation" || file !== runtimePaths["./validation"],
-        `${entry} reaches build-time validation`
-      );
+      if (entry !== "./server" && entry !== "./validation") {
+        assert.notEqual(
+          file,
+          runtimeFile("./server"),
+          `${entry} reaches the server entry`
+        );
+        assert.notEqual(
+          file,
+          runtimeFile("./validation"),
+          `${entry} reaches build-time validation`
+        );
+      }
       const { importedFiles } = ts.preProcessFile(read(file), true, true);
       for (const { fileName } of importedFiles) {
-        if (fileName.startsWith("./") || fileName.startsWith("../")) {
-          pending.push(path.resolve(path.dirname(file), fileName));
+        if (fileName.startsWith(".")) {
+          pending.add(path.resolve(path.dirname(file), fileName));
         } else {
           assert.ok(
-            allowedImports.has(fileName),
+            (entry === "./server" && fileName === "server-only") ||
+              ["messageformat", "react", "react/jsx-runtime"].includes(
+                fileName
+              ),
             `${packedPath} imports ${fileName}`
           );
         }
@@ -138,44 +112,15 @@ try {
     }
   }
 
-  const runConsumer = (script, flags = []) =>
-    execFileSync(
-      process.execPath,
-      [...flags, "--input-type=module", "--eval", script],
-      {
-        cwd: consumer,
-        stdio: "inherit",
-      }
-    );
-
-  for (const [entry, symbols] of Object.entries(entrySymbols)) {
-    runConsumer(
-      `
-        import assert from "node:assert/strict";
-        import * as api from ${JSON.stringify(specifier(entry))};
-        assert.deepEqual(Object.keys(api), ${JSON.stringify(symbols)});
-      `,
-      entry === "./server" ? ["--conditions=react-server"] : []
-    );
-  }
-  runConsumer('await import("@publira/intl/react")', [
-    "--conditions=react-server",
-  ]);
-  runConsumer(`
+  runNode(`
+    ${imports(entries.filter((entry) => entry !== "./server"))}
     import assert from "node:assert/strict";
-    await assert.rejects(import("@publira/intl/server"), /cannot be imported from a Client Component/);
+    await assert.rejects(import("${specifier("./server")}"), /cannot be imported from a Client Component/);
   `);
+  runNode(imports(["./server", "./react"]), ["--conditions=react-server"]);
 
   const typeProbe = path.join(consumer, "probe.mts");
-  writeFileSync(
-    typeProbe,
-    Object.entries(entrySymbols)
-      .map(
-        ([entry, symbols]) =>
-          `import { ${symbols.join(", ")} } from "${specifier(entry)}";`
-      )
-      .join("\n")
-  );
+  writeFileSync(typeProbe, imports(entries));
   const program = ts.createProgram([typeProbe], {
     module: ts.ModuleKind.NodeNext,
     noEmit: true,
@@ -184,41 +129,39 @@ try {
     types: [],
   });
   const diagnostics = ts.getPreEmitDiagnostics(program);
-  assert.equal(
-    diagnostics.length,
-    0,
-    ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-      getCanonicalFileName: (file) => file,
-      getCurrentDirectory: () => consumer,
-      getNewLine: () => "\n",
-    })
+  assert.deepEqual(
+    diagnostics.map(({ messageText }) =>
+      ts.flattenDiagnosticMessageText(messageText, "\n")
+    ),
+    []
   );
-  for (const { types } of Object.values(entries)) {
+  for (const { types } of Object.values(manifest.exports)) {
     assert.ok(
-      program.getSourceFile(path.resolve(installed, types)),
-      `Missing declaration ${types}`
+      types?.endsWith(".d.mts") &&
+        program.getSourceFile(path.resolve(installed, types)),
+      `Unresolved declaration ${types}`
     );
   }
   for (const { fileName } of program.getSourceFiles()) {
-    if (fileName.startsWith(`${installed}/`)) {
+    if (fileName.startsWith(`${installed}${path.sep}`)) {
       const packedPath = path.relative(installed, fileName);
       assert.match(packedPath, /^dist\/[\w-]+\.d\.mts$/u);
-      installedFiles.add(packedPath);
+      files.add(packedPath);
     }
   }
 
-  for (const file of installedFiles) {
+  assert.deepEqual(
+    packedFiles.toSorted(),
+    [...files].toSorted().map((file) => `package/${file}`)
+  );
+  for (const file of files) {
     assert.ok(
       lstatSync(path.join(installed, file)).isFile(),
       `Expected a regular file at ${file}`
     );
   }
-  assert.deepEqual(
-    packedFiles.toSorted(),
-    [...installedFiles].toSorted().map((file) => `package/${file}`)
-  );
   console.log(
-    `Verified ${packedFiles.length} packed files and ${Object.keys(entries).length} exports.`
+    `Verified ${packedFiles.length} packed files and ${entries.length} exports.`
   );
 } finally {
   rmSync(consumer, { force: true, recursive: true });

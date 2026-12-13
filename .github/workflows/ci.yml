@@ -76,3 +76,14 @@ jobs:
 
       - name: Verify / App Router Consumer
         run: pnpm test:e2e
+
+  required:
+    name: CI Required
+    if: ${{ always() }}
+    needs: [lint, library, app-router]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check / All CI Jobs
+        env:
+          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(.[]; . == "success")' <<< "$JOB_RESULTS"

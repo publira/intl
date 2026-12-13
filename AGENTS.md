@@ -3,7 +3,7 @@
 ## Workspace
 
 - `packages/intl/` is reserved for the published `@publira/intl` library.
-- `apps/verification/` is reserved for the private Next.js App Router fixture that verifies the packed library as a consumer.
+- `apps/verification/` is reserved for the private Next.js App Router fixture that verifies the library as a consumer.
 
 ## Setup and verification
 

@@ -55,24 +55,35 @@ jobs:
       - name: Validate / Tests
         run: pnpm test
 
-      - name: Build / Pack Library
-        run: pnpm --dir packages/intl pack --out ../../dist/publira-intl.tgz
+  app-router:
+    name: App Router Consumer
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Setup / Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Validate / Packed Files and Exports
-        shell: bash
-        run: |
-          pnpm --dir packages/intl exec publint --strict ../../dist/publira-intl.tgz
-          tar -tzf dist/publira-intl.tgz | tee dist/packed-files.txt
-          grep -Fx 'package/LICENSE' dist/packed-files.txt
-          grep -Fx 'package/README.md' dist/packed-files.txt
-          test -z "$(grep -Ev '^package/(LICENSE|README[.]md|package[.]json|dist/[a-z0-9-]+[.](mjs|d[.]mts))$' dist/packed-files.txt)"
-          tar -xOf dist/publira-intl.tgz package/dist/client.mjs | grep -Fx '"use client";'
-          tar -xOf dist/publira-intl.tgz package/dist/server.mjs | grep -Fx 'import "server-only";'
+      - name: Setup / pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
 
-      - name: Validate / Packed Runtime
-        shell: bash
-        run: |
-          npm install --prefix "$RUNNER_TEMP/intl-consumer" --no-save --no-audit --no-fund --no-package-lock --ignore-scripts "$PWD/dist/publira-intl.tgz" react@19
-          cd "$RUNNER_TEMP/intl-consumer"
-          node --input-type=module --eval 'import "@publira/intl"; import "@publira/intl/client"; import "@publira/intl/react"; import "@publira/intl/validation";'
-          node --conditions=react-server --input-type=module --eval 'import "@publira/intl/server"; import "@publira/intl/react";'
+      - name: Setup / Chromium
+        run: pnpm --dir apps/verification exec playwright install --with-deps --only-shell chromium
+
+      - name: Verify / App Router Consumer
+        run: pnpm test:e2e
+
+  summary:
+    name: Summary
+    if: ${{ always() }}
+    needs: [lint, library, app-router]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Aggregate results
+        env:
+          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(.[]; . == "success")' <<< "$JOB_RESULTS"

@@ -1,3 +1,8 @@
 node_modules/
 dist/
 .turbo/
+
+/apps/verification/.next/
+/apps/verification/next-env.d.ts
+/apps/verification/test-results/
+/apps/verification/tsconfig.tsbuildinfo

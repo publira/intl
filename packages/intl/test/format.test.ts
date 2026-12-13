@@ -1,5 +1,3 @@
-// Adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { formatMessageSource } from "../src/format.js";

@@ -1,5 +1,3 @@
-// Adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
-
 import { formatMessage, isProduction } from "./format.js";
 import type { MessageValues } from "./format.js";
 

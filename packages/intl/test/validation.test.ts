@@ -1,5 +1,3 @@
-// Adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
-
 import { describe, expect, it } from "vitest";
 
 import {

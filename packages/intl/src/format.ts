@@ -1,5 +1,3 @@
-// Adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
-
 import { MessageFormat, MessageResolutionError } from "messageformat";
 
 /** Values available to MessageFormat 2 variable references. */

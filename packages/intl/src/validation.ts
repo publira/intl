@@ -1,5 +1,3 @@
-// Catalog checks adapted from publira/publira, licensed under Apache-2.0. See NOTICE.
-
 import {
   isLiteral,
   isVariableRef,

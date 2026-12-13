@@ -4,8 +4,7 @@
   "description": "Typed MessageFormat 2 catalogs and validation",
   "license": "Apache-2.0",
   "files": [
-    "dist",
-    "NOTICE"
+    "dist"
   ],
   "type": "module",
   "exports": {

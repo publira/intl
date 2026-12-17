@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
-    "lefthook": "2.3.2",
+    "lefthook": "2.3.3",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "turbo": "2.11.14",

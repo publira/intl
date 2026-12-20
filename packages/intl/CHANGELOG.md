@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/publira/intl/compare/v0.1.1...v0.1.2) (2026-12-20)
+
+
+### Features
+
+* **intl:** support scoped client message namespaces ([#63](https://github.com/publira/intl/issues/63)) ([a88a2d6](https://github.com/publira/intl/commit/a88a2d6ed21a3d2a16991bd30ea3dcf627020104))
+* **verification:** discover message catalogs with Turbopack glob imports ([#68](https://github.com/publira/intl/issues/68)) ([78ea316](https://github.com/publira/intl/commit/78ea316e595fc09ba580f236e80b1c0f1929141e))
+
 ## [0.1.1](https://github.com/publira/intl/compare/v0.1.0...v0.1.1) (2026-12-13)
 
 

@@ -93,11 +93,13 @@ Unknown tags preserve their contents, and standalone markers such as `{#break/}`
 
 ## Next.js App Router
 
-Import `createServerMessages` from `@publira/intl/server` in a server module. Pass a loader that returns `{ catalog, locale }` and an async locale resolver once to get a typed `Message` Server Component and a `getMessages` accessor. Use a map of static import paths to load only the selected locale. Each module exports a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
+Import `createServerMessages` from `@publira/intl/server` in a server module. Pass a loader that returns `{ catalog, locale }` and an async locale resolver once to get a typed `Message` Server Component and a `getMessages` accessor. The loader returns a BCP 47 formatting tag as `locale`, which can differ from the route identifier. Give the catalogs the same keys and check them with `validateCatalogs` during your app's build.
 
 With Next.js 16.3 or later, place the root layout at `app/[locale]/layout.tsx` to use the generated `locale()` getter from `next/root-params`. Next.js generates the getter types during `next dev`, `next build`, or `next typegen`. The resolver can read the route locale directly in shared server code, so callers can use `getMessages()` without passing `params` through components. [Next.js `next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params)
 
-In this example, `lib/messages/us.ts` exports `locale = "en-US"` and `catalog = { home: { title: "Welcome", greeting: "Hello, {$name}!" } }`. The German module at `lib/messages/de.ts` exports the same keys with German translations and `locale = "de-DE"`.
+The catalog loader below requires [Next.js 16.3 or later with Turbopack](https://nextjs.org/blog/next-16-3#built-in-glob-imports). The glob discovers JSON files at build time and loads only the selected catalog on demand. For webpack or earlier Next.js releases, use a loader map with explicit dynamic imports such as `"./messages/us.json": () => import("./messages/us.json").then((module) => module.default)` in place of the glob.
+
+In this example, `lib/messages/us.json` contains `{ "home": { "title": "Welcome", "greeting": "Hello, {$name}!" } }`. The German catalog at `lib/messages/de.json` contains the same keys with German translations. The formatting locale map defines the supported URL segments and their BCP 47 tags.
 
 ```ts
 // lib/i18n.ts
@@ -106,20 +108,34 @@ import { createServerMessages } from "@publira/intl/server";
 import { notFound } from "next/navigation";
 import { locale as getRootLocale } from "next/root-params";
 
-const loaders = {
-  de: () => import("./messages/de"),
-  us: () => import("./messages/us"),
-};
+import type us from "./messages/us.json";
 
-type Locale = keyof typeof loaders;
+type Catalog = typeof us;
+
+const catalogLoaders = import.meta.glob<Catalog>("./messages/*.json", {
+  import: "default",
+});
+
+const formattingLocales = { de: "de-DE", us: "en-US" } as const;
+
+type Locale = keyof typeof formattingLocales;
 
 const isLocale = (locale: string): locale is Locale =>
-  Object.hasOwn(loaders, locale);
+  Object.hasOwn(formattingLocales, locale);
 
-export const locales = Object.keys(loaders).filter(isLocale);
+export const locales = Object.keys(formattingLocales).filter(isLocale);
+
+const loadCatalog = async (locale: Locale) => {
+  const load = catalogLoaders[`./messages/${locale}.json`];
+  if (!load) {
+    throw new Error(`Missing message catalog for locale "${locale}"`);
+  }
+
+  return { catalog: await load(), locale: formattingLocales[locale] };
+};
 
 export const { getMessages, Message } = createServerMessages(
-  (locale) => loaders[locale](),
+  loadCatalog,
   async () => {
     const locale = await getRootLocale();
     if (!isLocale(locale)) {

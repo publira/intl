@@ -7,20 +7,18 @@ import type en from "./messages/en.json";
 
 export type Catalog = typeof en;
 
-const loaders = {
-  de: { locale: "de-DE", load: () => import("./messages/de.json") },
-  en: { locale: "en-GB", load: () => import("./messages/en.json") },
-} as const satisfies Record<
-  string,
-  { locale: string; load: () => Promise<{ default: Catalog }> }
->;
+const catalogLoaders = import.meta.glob<Catalog>("./messages/*.json", {
+  import: "default",
+});
 
-type Locale = keyof typeof loaders;
+const formattingLocales = { de: "de-DE", en: "en-GB" } as const;
+
+type Locale = keyof typeof formattingLocales;
 
 const isLocale = (locale: string): locale is Locale =>
-  Object.hasOwn(loaders, locale);
+  Object.hasOwn(formattingLocales, locale);
 
-export const locales = Object.keys(loaders).filter(isLocale);
+export const locales = Object.keys(formattingLocales).filter(isLocale);
 
 export const resolveLocale = async () => {
   const locale = await getRootLocale();
@@ -32,10 +30,12 @@ export const resolveLocale = async () => {
 };
 
 export const loadCatalog = async (locale: Locale) => {
-  const { locale: formattingLocale, load } = loaders[locale];
-  const { default: catalog } = await load();
+  const load = catalogLoaders[`./messages/${locale}.json`];
+  if (!load) {
+    throw new Error(`Missing message catalog for locale "${locale}"`);
+  }
 
-  return { catalog, locale: formattingLocale };
+  return { catalog: await load(), locale: formattingLocales[locale] };
 };
 
 export const { getMessages, Message } = createServerMessages(

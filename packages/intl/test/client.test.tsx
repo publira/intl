@@ -11,28 +11,37 @@ import { formatRichMessage } from "../src/react.js";
 import type { RichMessageRenderer } from "../src/react.js";
 
 const messages = {
-  cart: { greeting: "Hallo, {$name}!", rich: "{#emphasis}{$name}{/emphasis}" },
+  cart: {
+    greeting: "Hallo, {$name}!",
+    profile: {
+      rich: "{#emphasis}{$amount}{/emphasis}",
+      title: "Nested profile title",
+      total: "Summe: {$amount}",
+    },
+  },
+  "cart.profile": { title: "Profil" },
+  "cart.profile.total": "Outside the profile branch",
   // oxlint-disable-next-line unicorn/no-thenable -- An MF2 string named then is a valid catalog key.
   then: "Später",
 };
 const { ClientMessagesProvider, useClientLocale, useClientMessages } =
-  createClientMessages<typeof messages, "de-DE">();
+  createClientMessages<typeof messages, "de-DE" | "en-US">();
 
 const Locale = () => <p>{useClientLocale()}</p>;
 const renderEmphasis: RichMessageRenderer = (children) => <em>{children}</em>;
 
 const RichGreeting = () => {
-  const t = useClientMessages();
-  const [name, setName] = useState("Ada");
+  const t = useClientMessages("cart.profile");
+  const [amount, setAmount] = useState(12_345.5);
 
   return (
-    <button onClick={() => setName("Grace")} type="button">
-      {formatRichMessage(
-        t,
-        "cart.rich",
-        { emphasis: renderEmphasis },
-        { name }
-      )}
+    <button
+      data-source={t.getSource("total")}
+      onClick={() => setAmount(2345.5)}
+      type="button"
+    >
+      {t("title")} {t("total", { amount })}{" "}
+      {formatRichMessage(t, "rich", { emphasis: renderEmphasis }, { amount })}
     </button>
   );
 };
@@ -134,7 +143,7 @@ it("shows the locale while a selected catalog suspends and renders the translati
   }
 });
 
-it("renders rich messages from the client subset during hydration and state updates", async () => {
+it("resolves scoped messages during hydration and formats them with the current provider locale", async () => {
   const app = (
     <ClientMessagesProvider locale="de-DE" messages={messages}>
       <RichGreeting />
@@ -142,6 +151,7 @@ it("renders rich messages from the client subset during hydration and state upda
   );
   const container = document.createElement("div");
   container.innerHTML = renderToString(app);
+  const button = container.querySelector("button");
   const emphasis = container.querySelector("em");
   const onRecoverableError = vi.fn();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -149,10 +159,19 @@ it("renders rich messages from the client subset during hydration and state upda
 
   try {
     await act(() => Promise.resolve());
-    expect(emphasis?.textContent).toBe("Ada");
-    await act(() => container.querySelector("button")?.click());
+    expect(button?.dataset.source).toBe(messages.cart.profile.total);
+    expect(button?.textContent).toBe("Profil Summe: 12.345,5 12.345,5");
+    await act(() => button?.click());
     expect(container.querySelector("em")).toBe(emphasis);
-    expect(emphasis?.textContent).toBe("Grace");
+    expect(button?.textContent).toBe("Profil Summe: 2.345,5 2.345,5");
+    await act(() =>
+      root.render(
+        <ClientMessagesProvider locale="en-US" messages={messages}>
+          <RichGreeting />
+        </ClientMessagesProvider>
+      )
+    );
+    expect(button?.textContent).toBe("Profil Summe: 2,345.5 2,345.5");
     expect(onRecoverableError).not.toHaveBeenCalled();
   } finally {
     await act(() => root.unmount());

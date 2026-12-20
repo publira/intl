@@ -19,6 +19,57 @@ type MessageKeys<T> = T extends MessageTree
       }[keyof T & (string | number)]
   : never;
 
+/** The dotted branch paths of a catalog. */
+export type MessageNamespace<T> = Exclude<MessageNamespaces<T>, "">;
+
+type MessageNamespaces<T> = T extends MessageTree
+  ? string extends keyof T
+    ? string
+    : {
+        [K in keyof T & (string | number)]: T[K] extends MessageTree
+          ? `${K}` | `${K}.${MessageNamespaces<T[K]>}`
+          : never;
+      }[keyof T & (string | number)]
+  : never;
+
+type MessageNamespaceCatalog<
+  T,
+  TNamespace extends string,
+> = T extends MessageTree
+  ? string extends keyof T
+    ? MessageTree
+    : {
+        [K in keyof T & (string | number)]: T[K] extends MessageTree
+          ? TNamespace extends `${K}`
+            ? T[K]
+            : TNamespace extends `${K}.${infer Rest}`
+              ? MessageNamespaceCatalog<T[K], Rest>
+              : never
+          : never;
+      }[keyof T & (string | number)]
+  : never;
+
+type NamespacesWithKey<
+  T,
+  TNamespace extends string,
+  TKey extends string,
+> = TNamespace extends string
+  ? TKey extends MessageKey<MessageNamespaceCatalog<T, TNamespace>>
+    ? TNamespace
+    : never
+  : never;
+
+/** A flat catalog of relative keys available in every possible selected namespace. */
+export type ScopedMessageCatalog<T, TNamespace extends string> = {
+  [
+    K in MessageKey<MessageNamespaceCatalog<T, TNamespace>> as [
+      TNamespace,
+    ] extends [NamespacesWithKey<T, TNamespace, K>]
+      ? K
+      : never
+  ]: string;
+};
+
 type CatalogShape<T> = T extends string
   ? string
   : {
@@ -40,13 +91,15 @@ export type ExactCatalog<Candidate, Source> = [Candidate, Source] extends [
     : never
   : never;
 
-const lookupMessage = (
+const lookupCatalog = <T>(
   catalog: MessageTree,
-  key: string
-): string | undefined => {
+  key: string,
+  read: (value: MessageTree | string | undefined) => T | undefined
+): T | undefined => {
   const exact = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
-  if (typeof exact === "string") {
-    return exact;
+  const result = read(exact);
+  if (result !== undefined) {
+    return result;
   }
 
   // Try each own namespace prefix, starting with the first path segment.
@@ -58,9 +111,9 @@ const lookupMessage = (
     const prefix = key.slice(0, dot);
     const branch = Object.hasOwn(catalog, prefix) ? catalog[prefix] : undefined;
     if (branch && typeof branch === "object") {
-      const source = lookupMessage(branch, key.slice(dot + 1));
-      if (source !== undefined) {
-        return source;
+      const nested = lookupCatalog(branch, key.slice(dot + 1), read);
+      if (nested !== undefined) {
+        return nested;
       }
     }
   }
@@ -69,16 +122,18 @@ const lookupMessage = (
 };
 
 const readMessage = (catalog: MessageTree, key: string): string | undefined =>
-  key === "" ? undefined : lookupMessage(catalog, key);
+  key === ""
+    ? undefined
+    : lookupCatalog(catalog, key, (value) =>
+        typeof value === "string" ? value : undefined
+      );
 
-/** Look up and format a message. An unknown key is returned in production and throws otherwise. */
-export const getMessage = (
-  catalog: MessageTree,
+const formatSource = (
+  source: string | undefined,
   locale: string,
   key: string,
   values?: MessageValues
 ): string => {
-  const source = readMessage(catalog, key);
   if (source !== undefined) {
     return formatMessage(source, locale, values);
   }
@@ -90,12 +145,32 @@ export const getMessage = (
   throw new Error(`Unknown message key: ${key}`);
 };
 
+/** Look up and format a message. An unknown key is returned in production and throws otherwise. */
+export const getMessage = (
+  catalog: MessageTree,
+  locale: string,
+  key: string,
+  values?: MessageValues
+): string => formatSource(readMessage(catalog, key), locale, key, values);
+
 export interface MessageAccessor<TCatalog, TLocale extends string = string> {
   (key: MessageKey<TCatalog>, values?: MessageValues): string;
   readonly locale: TLocale;
   /** Read the raw MF2 source. An absent key returns undefined. */
   readonly getSource: (key: MessageKey<TCatalog>) => string | undefined;
 }
+
+const createMessageAccessor = <TCatalog, TLocale extends string>(
+  getSource: MessageAccessor<TCatalog, TLocale>["getSource"],
+  locale: TLocale
+): MessageAccessor<TCatalog, TLocale> =>
+  Object.freeze(
+    Object.assign(
+      (key: MessageKey<TCatalog>, values?: MessageValues) =>
+        formatSource(getSource(key), locale, key, values),
+      { getSource, locale }
+    )
+  );
 
 /** Bind a catalog and formatting locale into a typed message accessor. */
 export const bindMessages = <
@@ -105,13 +180,22 @@ export const bindMessages = <
   catalog: TCatalog,
   locale: TLocale
 ): MessageAccessor<TCatalog, TLocale> =>
-  Object.freeze(
-    Object.assign(
-      (key: MessageKey<TCatalog>, values?: MessageValues) =>
-        getMessage(catalog, locale, key, values),
-      {
-        getSource: (key: MessageKey<TCatalog>) => readMessage(catalog, key),
-        locale,
-      }
-    )
+  createMessageAccessor<TCatalog, TLocale>(
+    (key) => readMessage(catalog, key),
+    locale
+  );
+
+export const bindScopedMessages = <TLocale extends string>(
+  catalog: MessageTree,
+  locale: TLocale,
+  namespace: string
+): MessageAccessor<MessageTree, TLocale> =>
+  createMessageAccessor<MessageTree, TLocale>(
+    (key) =>
+      lookupCatalog(catalog, namespace, (branch) =>
+        branch && typeof branch === "object"
+          ? readMessage(branch, key)
+          : undefined
+      ),
+    locale
   );

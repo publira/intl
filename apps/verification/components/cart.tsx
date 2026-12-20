@@ -11,12 +11,12 @@ const { ClientMessagesProvider: CartMessagesProvider, useClientMessages } =
 export { CartMessagesProvider };
 
 export const Cart = () => {
-  const t = useClientMessages();
+  const t = useClientMessages("fixtureCart");
   const [count, setCount] = useState(0);
 
   return (
     <section>
-      <output>{t("fixtureCart.fixtureCounter", { count })}</output>
+      <output>{t("fixtureCounter", { count })}</output>
       <button onClick={() => setCount(count + 1)} type="button">
         Add item
       </button>

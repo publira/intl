@@ -1,8 +1,13 @@
 import { createContext, use, useContext } from "react";
 import type { ReactNode } from "react";
 
-import { bindMessages } from "./catalog.js";
-import type { MessageAccessor, MessageTree } from "./catalog.js";
+import { bindMessages, bindScopedMessages } from "./catalog.js";
+import type {
+  MessageAccessor,
+  MessageNamespace,
+  MessageTree,
+  ScopedMessageCatalog,
+} from "./catalog.js";
 
 export interface ClientMessagesProviderProps<
   TCatalog extends MessageTree,
@@ -35,7 +40,15 @@ export const createClientMessages = <
     return locale;
   };
 
-  const useClientMessages = (): MessageAccessor<TCatalog, TLocale> => {
+  function useClientMessages(
+    namespace?: undefined
+  ): MessageAccessor<TCatalog, TLocale>;
+  function useClientMessages<TNamespace extends MessageNamespace<TCatalog>>(
+    namespace: TNamespace
+  ): MessageAccessor<ScopedMessageCatalog<TCatalog, TNamespace>, TLocale>;
+  function useClientMessages(
+    namespace?: string
+  ): MessageAccessor<MessageTree, TLocale> {
     const locale = useClientLocale();
     const messages = useContext(MessagesContext);
     if (messages === null) {
@@ -45,8 +58,10 @@ export const createClientMessages = <
     }
 
     const catalog = isThenable(messages) ? use(messages) : messages;
-    return bindMessages(catalog, locale);
-  };
+    return namespace === undefined
+      ? bindMessages<MessageTree, TLocale>(catalog, locale)
+      : bindScopedMessages(catalog, locale, namespace);
+  }
 
   const ClientMessagesProvider = ({
     children,

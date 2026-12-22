@@ -11,6 +11,8 @@
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@publira/commitlint-config": "0.1.1",
     "lefthook": "2.3.3",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",

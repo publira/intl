@@ -15,7 +15,7 @@ Run these commands from the repository root:
 - `pnpm check` checks lint and formatting without writing changes. Pull request CI runs the same command.
 - `pnpm fix` formats files and applies available lint fixes.
 
-The install sets up Lefthook to format and restage eligible files before each commit. Run `pnpm exec lefthook install` to reinstall the hook.
+The install sets up Lefthook to format and restage eligible files before each commit. The `commit-msg` hook checks the message with commitlint and [`@publira/commitlint-config`](https://github.com/publira/commitlint-config/tree/main/packages/commitlint-config#readme), whose README lists the rules. When it rejects a message, correct it and commit again. Run `pnpm exec lefthook install` to reinstall the hooks.
 
 ## Pull requests
 

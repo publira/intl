@@ -4,3 +4,6 @@ packages:
 
 allowBuilds:
   lefthook: true
+
+minimumReleaseAgeExclude:
+  - "@publira/*"

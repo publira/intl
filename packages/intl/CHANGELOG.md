@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/publira/intl/compare/v0.1.2...v0.1.3) (2026-12-26)
+
+
+### Features
+
+* **intl:** support scoped namespaces in server getMessages ([#93](https://github.com/publira/intl/issues/93)) ([f30f8a0](https://github.com/publira/intl/commit/f30f8a0541144bcc09737a0bf42cfaf4f5f7039f))
+
 ## [0.1.2](https://github.com/publira/intl/compare/v0.1.1...v0.1.2) (2026-12-20)
 
 

@@ -191,6 +191,16 @@ export default function Home() {
 
 For a string in a Server Component, use `const t = await getMessages()` and render `t("home.greeting", { name: "Ada" })`. Reuse that accessor for more strings or read raw MF2 with `t.getSource(key)` and its formatting tag with `t.locale`. Each call to `getMessages` invokes the selected loader. When the app has already resolved a locale, `getMessages("de")` and `<Message locale="de" message="home.title" />` bypass the resolver.
 
+Pass a namespace such as `getMessages({ namespace: "home" })` to use keys relative to that branch of the catalog. Add `locale` to select both, as in `getMessages({ locale: "de", namespace: "home" })`. Without `locale`, the call uses the resolver. Only the selected locale's catalog is loaded in either case.
+
+```tsx
+const t = await getMessages({ namespace: "home" });
+t("title");
+t("greeting", { name: "Ada" });
+```
+
+The same relative keys apply to `t.getSource("greeting")` and `formatRichMessage(t, "greeting", renderers)`, and formatting stays in the loaded catalog's locale. Nested branches use dotted paths, and TypeScript rejects unknown namespaces and keys outside the selected branch. `Message` takes full catalog keys.
+
 The example generates both locale paths at build time and returns 404 for unlisted locales. Prerendering depends on the app's locale resolver and the other data used by the route. [Next.js `generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)
 
 On earlier Next.js 16 releases or when the locale segment is below the root layout, supply a resolver that reads and validates `locale` from the `params` prop supplied to your page or layout. The server entry also exports `createGetMessages` to build an accessor and `createMessage` to turn an existing accessor into a Server Component.

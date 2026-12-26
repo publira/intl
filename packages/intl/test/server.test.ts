@@ -163,6 +163,95 @@ describe("createGetMessages", () => {
   });
 });
 
+describe("createGetMessages with a namespace", () => {
+  const catalogs = {
+    de: {
+      catalog: {
+        cart: {
+          profile: {
+            help: "{#link}Hilfe{/link} für {$name}",
+            total: "Summe: {$amount :number}",
+          },
+          title: "Warenkorb",
+        },
+        title: "Startseite",
+      },
+      locale: "de-DE",
+    },
+    us: {
+      catalog: {
+        cart: {
+          profile: {
+            help: "{#link}Help{/link} for {$name}",
+            total: "Total: {$amount :number}",
+          },
+          title: "Cart",
+        },
+        title: "Home",
+      },
+      locale: "en-US",
+    },
+  } as const;
+
+  const setup = () => {
+    const load = vi.fn((locale: RouteLocale) =>
+      Promise.resolve(catalogs[locale])
+    );
+    const resolveLocale = vi.fn((): Promise<RouteLocale> =>
+      Promise.resolve("de")
+    );
+    return {
+      getMessages: createServerMessages(load, resolveLocale).getMessages,
+      load,
+      resolveLocale,
+    };
+  };
+
+  it("applies relative keys to plain, source, and rich lookup in the resolved locale", async () => {
+    const { getMessages, load, resolveLocale } = setup();
+
+    const t = await getMessages({ namespace: "cart.profile" });
+
+    expect(t("total", { amount: 1234.5 })).toBe("Summe: 1.234,5");
+    expect(t.getSource("total")).toBe("Summe: {$amount :number}");
+    expect(t.locale).toBe("de-DE");
+    expect(
+      renderToStaticMarkup(
+        formatRichMessage(
+          t,
+          "help",
+          { link: (children) => createElement("a", null, children) },
+          { name: "Ada" }
+        )
+      )
+    ).toBe("<a>Hilfe</a> für Ada");
+    expect(resolveLocale).toHaveBeenCalledExactlyOnceWith();
+    expect(load).toHaveBeenCalledExactlyOnceWith("de");
+  });
+
+  it("loads only an explicit locale without resolving the route", async () => {
+    const { getMessages, load, resolveLocale } = setup();
+
+    const t = await getMessages({ locale: "us", namespace: "cart.profile" });
+
+    expect(t("total", { amount: 1234.5 })).toBe("Total: 1,234.5");
+    expect(t.locale).toBe("en-US");
+    expect(resolveLocale).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledExactlyOnceWith("us");
+  });
+
+  it("does not fall back to keys outside the namespace", async () => {
+    const { getMessages } = setup();
+    const t = await getMessages({ namespace: "cart" });
+
+    expect(t("title")).toBe("Warenkorb");
+    // @ts-expect-error Scoped keys are relative to the selected branch.
+    expect(t.getSource("cart.title")).toBeUndefined();
+    // @ts-expect-error Scoped keys are relative to the selected branch.
+    expect(() => t("cart.title")).toThrow("Unknown message key: cart.title");
+  });
+});
+
 describe("createMessage", () => {
   it("renders with values and accepts an explicit locale", async () => {
     const loaders = { de: german, us: english };

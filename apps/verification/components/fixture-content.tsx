@@ -10,7 +10,7 @@ const guideMarkup = {
 };
 
 export const FixtureContent = async () => {
-  const t = await getMessages();
+  const t = await getMessages({ namespace: "fixtureHelp" });
 
   return (
     <>

@@ -1,6 +1,12 @@
 import "server-only";
-import { bindMessages } from "./catalog.js";
-import type { MessageAccessor, MessageKey, MessageTree } from "./catalog.js";
+import { bindMessages, bindScopedMessages } from "./catalog.js";
+import type {
+  MessageAccessor,
+  MessageKey,
+  MessageNamespace,
+  MessageTree,
+  ScopedMessageCatalog,
+} from "./catalog.js";
 import type { MessageValues } from "./format.js";
 
 interface LoadedCatalog {
@@ -23,6 +29,33 @@ export const getClientMessagesProps = <
   messages: typeof messages === "function" ? messages(locale) : messages,
 });
 
+/** Select a catalog branch, and optionally a locale that bypasses the resolver. */
+export interface ScopedMessagesOptions<
+  TNamespace extends string,
+  TLocale extends string,
+> {
+  readonly locale?: TLocale;
+  readonly namespace: TNamespace;
+}
+
+/** Load a catalog and bind it, or one of its namespaces, to its formatting locale. */
+export interface GetMessages<
+  TCatalog extends MessageTree,
+  TLocale extends string,
+  TFormattingLocale extends string,
+> {
+  <TNamespace extends MessageNamespace<TCatalog>>(
+    options: ScopedMessagesOptions<TNamespace, TLocale>
+  ): Promise<
+    MessageAccessor<
+      ScopedMessageCatalog<TCatalog, TNamespace>,
+      TFormattingLocale
+    >
+  >;
+  // Keep this signature last: createMessage infers its key and locale types from it.
+  (locale?: TLocale): Promise<MessageAccessor<TCatalog, TFormattingLocale>>;
+}
+
 /** Create an accessor that loads the selected catalog for each call. */
 export const createGetMessages = <
   TLocale extends string,
@@ -30,24 +63,45 @@ export const createGetMessages = <
 >(
   load: (locale: TLocale) => TLoadResult,
   resolveLocale: () => Promise<TLocale>
-): ((
-  locale?: TLocale
-) => Promise<
-  MessageAccessor<
-    Awaited<TLoadResult>["catalog"],
-    Awaited<TLoadResult>["locale"]
-  >
->) =>
-  async function getMessages(locale) {
+): GetMessages<
+  Awaited<TLoadResult>["catalog"],
+  TLocale,
+  Awaited<TLoadResult>["locale"]
+> => {
+  type TCatalog = Awaited<TLoadResult>["catalog"];
+  type TFormattingLocale = Awaited<TLoadResult>["locale"];
+
+  function getMessages<TNamespace extends MessageNamespace<TCatalog>>(
+    options: ScopedMessagesOptions<TNamespace, TLocale>
+  ): Promise<
+    MessageAccessor<
+      ScopedMessageCatalog<TCatalog, TNamespace>,
+      TFormattingLocale
+    >
+  >;
+  function getMessages(
+    locale?: TLocale
+  ): Promise<MessageAccessor<TCatalog, TFormattingLocale>>;
+  async function getMessages(
+    selection?: TLocale | ScopedMessagesOptions<string, TLocale>
+  ): Promise<MessageAccessor<MessageTree, TFormattingLocale>> {
+    const scope = typeof selection === "string" ? undefined : selection;
+    const locale = typeof selection === "string" ? selection : scope?.locale;
     const { catalog, locale: formattingLocale } = await load(
       locale ?? (await resolveLocale())
     );
 
-    return bindMessages<
-      Awaited<TLoadResult>["catalog"],
-      Awaited<TLoadResult>["locale"]
-    >(catalog, formattingLocale);
-  };
+    return scope?.namespace === undefined
+      ? bindMessages<MessageTree, TFormattingLocale>(catalog, formattingLocale)
+      : bindScopedMessages<TFormattingLocale>(
+          catalog,
+          formattingLocale,
+          scope.namespace
+        );
+  }
+
+  return getMessages;
+};
 
 export interface MessageProps<TKey extends string, TLocale extends string> {
   readonly locale?: TLocale;
